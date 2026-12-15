@@ -181,3 +181,8 @@ input[type="date"], input[type="file"] {
 
 .faq dt { font-weight: bold; margin-top: 0.8em; }
 .faq dd { margin: 0.2em 0 0; }
+
+.checks { border: 2px solid; border-color: #404040 #ffffff #ffffff #404040; padding: 8px 12px; margin: 0.4em 0; }
+.checks legend { padding: 0 6px; }
+label.check { display: block; font-weight: normal; margin: 4px 0; }
+label.check input { width: auto; display: inline; margin-right: 6px; }

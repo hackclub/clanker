@@ -26,7 +26,7 @@
     <% end %>
     <p><%= project.description %></p>
     <p>
-      <b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, from Hackatime project <code><%= project.hackatime_project %></code>
+      <b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>
       (Hackatime trust: <%= user.hackatime_trust_level.presence || "unknown" %>).
       Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.
     </p>

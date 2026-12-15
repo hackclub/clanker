@@ -5,6 +5,10 @@ class Project < ApplicationRecord
 
   belongs_to :user
   has_one_attached :screenshot
+
+  # The Hackatime projects whose time counts toward this one. Their hours are added up.
+  normalizes :hackatime_projects, with: ->(names) { Array(names).map(&:to_s).compact_blank.uniq }
+  validate :hackatime_projects_not_reused
   belongs_to :reviewed_by, class_name: "User", optional: true
 
   # Review states, in order: waiting (shipped, nobody has looked), approved, fulfilled (plan paid for).
@@ -34,17 +38,24 @@ class Project < ApplicationRecord
   def seconds = tracked_seconds.to_i
   def hours = (seconds / 3600.0).floor(1)
   def percent = [ (seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
-  def ready? = hackatime_project.present? && seconds >= hours_needed * 3600
+  def ready? = hackatime_projects.any? && seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?
 
   # totals: { "hackatime project name" => seconds logged since the program started }
   def apply_totals(totals)
-    return if hackatime_project.blank?
-    self.tracked_seconds = totals.fetch(hackatime_project, 0)
+    return if hackatime_projects.empty?
+    self.tracked_seconds = hackatime_projects.sum { |name| totals.fetch(name, 0) }
     self.synced_at = Time.current
   end
 
   private
+
+  # Each Hackatime project can count toward only one project, or the same hours would be paid for twice.
+  def hackatime_projects_not_reused
+    return if user.nil? || hackatime_projects.empty?
+    taken = user.projects.where.not(id: id).pluck(:hackatime_projects).flatten & hackatime_projects
+    errors.add(:base, "#{taken.to_sentence} already #{taken.one? ? "counts" : "count"} toward another of your projects") if taken.any?
+  end
 
   def screenshot_is_a_still_image
     return unless screenshot.attached?

@@ -65,7 +65,7 @@ class Admin::ProjectsController < ApplicationController
   end
 
   def justification(project)
-    [ "#{project.hours} hours tracked by Hackatime on project \"#{project.hackatime_project}\" since #{Clanker::START_DATE.iso8601}.",
+    [ "#{project.hours} hours tracked by Hackatime on #{"project".pluralize(project.hackatime_projects.size)} #{project.hackatime_projects.map { |name| "\"#{name}\"" }.to_sentence} since #{Clanker::START_DATE.iso8601}.",
       ("Reviewed by #{project.reviewed_by.display_name}." if project.reviewed_by),
       project.review_note.presence ].compact.join(" ")
   end

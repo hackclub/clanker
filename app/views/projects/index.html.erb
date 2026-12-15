@@ -35,12 +35,12 @@
       <% else %>
         <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.</b> We'll review it and email you about your plan.</p>
       <% end %>
-    <% elsif project.hackatime_project.blank? %>
+    <% elsif project.hackatime_projects.empty? %>
       <p>No Hackatime project picked yet, so no hours are being counted.</p>
       <p><%= link_to "Pick a Hackatime project", edit_project_path(project), class: "btn" %></p>
     <% else %>
       <div class="meter" role="img" aria-label="<%= project.percent %> percent done"><div style="width: <%= project.percent %>%"></div></div>
-      <p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime project <code><%= project.hackatime_project %></code>.</p>
+      <p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>.</p>
       <div class="row">
         <% if project.ready? %>
           <%= link_to "Ship it!", ship_project_path(project), class: "btn", style: "font-weight: bold" %>

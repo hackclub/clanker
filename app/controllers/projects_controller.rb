@@ -110,7 +110,7 @@ class ProjectsController < ApplicationController
   helper_method :test_ship?
 
   def project_params
-    params.expect(project: [ :name, :description, :repo_url, :playable_url, :hackatime_project, :plan, :screenshot ])
+    params.expect(project: [ :name, :description, :repo_url, :playable_url, :plan, :screenshot, hackatime_projects: [] ])
   end
 
   def ship_project_params
@@ -127,7 +127,7 @@ class ProjectsController < ApplicationController
   end
 
   def stale?(project)
-    !project.shipped? && project.hackatime_project.present? && (project.synced_at.nil? || project.synced_at < 2.minutes.ago)
+    !project.shipped? && project.hackatime_projects.any? && (project.synced_at.nil? || project.synced_at < 2.minutes.ago)
   end
 
   # For the project form: time per Hackatime project since the start date.

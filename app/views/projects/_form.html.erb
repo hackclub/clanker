@@ -24,9 +24,18 @@
   <% end %>
 
   <% if current_user.hackatime_connected? %>
-    <%= form.label :hackatime_project do %>Hackatime project to count hours from
-      <%= form.select :hackatime_project, options_for_select((names | [ project.hackatime_project ].compact_blank).sort_by(&:downcase), project.hackatime_project), include_blank: "Pick later" %>
-    <% end %>
+    <fieldset class="checks">
+      <legend>Hackatime projects to count hours from (pick as many as you need)</legend>
+      <%= hidden_field_tag "project[hackatime_projects][]", "", id: nil %>
+      <% (names | project.hackatime_projects).sort_by(&:downcase).each_with_index do |name, i| %>
+        <label class="check">
+          <%= check_box_tag "project[hackatime_projects][]", name, project.hackatime_projects.include?(name), id: "hackatime_#{i}" %>
+          <code><%= name %></code>
+          <% if @totals && @totals[name] %><span class="small">(<%= (@totals[name] / 3600.0).floor(1) %> h)</span><% end %>
+        </label>
+      <% end %>
+      <% if (names | project.hackatime_projects).empty? %><p class="small">Nothing to pick yet.</p><% end %>
+    </fieldset>
     <p class="hint">Only projects you've coded in since <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> are listed. Not there? Code in it for a minute so Hackatime sees it, then reload this page.</p>
   <% else %>
     <p class="hint">Link Hackatime from your projects page to pick which Hackatime project counts.</p>
