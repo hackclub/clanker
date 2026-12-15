@@ -1,0 +1,39 @@
+<%= form_with model: project do |form| %>
+  <%= render "errors", records: [ project ] %>
+
+  <%= form.label :name do %>Project name
+    <%= form.text_field :name, required: true, maxlength: 80 %>
+  <% end %>
+
+  <%= form.label :repo_url do %>Repo link (public, open source, with a README)
+    <%= form.text_field :repo_url, required: true, placeholder: "https://github.com/you/project", inputmode: "url" %>
+  <% end %>
+
+  <%= form.label :description do %>What is it? (needed before you ship)
+    <%= form.text_area :description, rows: 3 %>
+  <% end %>
+
+  <%= form.label :playable_url do %>Link where anyone can try it (needed before you ship)
+    <%= form.text_field :playable_url, placeholder: "https://", inputmode: "url" %>
+  <% end %>
+
+  <%= render "screenshot_field", form: form, project: project %>
+
+  <%= form.label :plan do %>Which AI plan are you going for?
+    <%= form.select :plan, grouped_options_for_select(Plan.by_provider.transform_values { |plans| plans.map { |plan| [ plan.label, plan.key ] } }, project.plan) %>
+  <% end %>
+
+  <% if current_user.hackatime_connected? %>
+    <%= form.label :hackatime_project do %>Hackatime project to count hours from
+      <%= form.select :hackatime_project, options_for_select((names | [ project.hackatime_project ].compact_blank).sort_by(&:downcase), project.hackatime_project), include_blank: "Pick later" %>
+    <% end %>
+    <p class="hint">Only projects you've coded in since <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> are listed. Not there? Code in it for a minute so Hackatime sees it, then reload this page.</p>
+  <% else %>
+    <p class="hint">Link Hackatime from your projects page to pick which Hackatime project counts.</p>
+  <% end %>
+
+  <div class="row">
+    <%= form.submit (project.new_record? ? "Create project" : "Save project"), class: "btn" %>
+    <%= link_to "Cancel", projects_path, class: "btn" %>
+  </div>
+<% end %>

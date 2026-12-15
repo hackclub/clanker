@@ -1,0 +1,23 @@
+test:
+  service: Disk
+  root: <%= Rails.root.join("tmp/storage") %>
+
+local:
+  service: Disk
+  root: <%= Rails.root.join("storage") %>
+
+# Cloudflare R2 (ask in #hq-engineering for a bucket). Set these with bin/rails credentials:edit:
+#   r2:
+#     access_key_id: ...
+#     secret_access_key: ...
+#     endpoint: https://<account id>.r2.cloudflarestorage.com
+#     bucket: ...
+r2:
+  service: S3
+  access_key_id: <%= Rails.application.credentials.dig(:r2, :access_key_id) %>
+  secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
+  endpoint: <%= Rails.application.credentials.dig(:r2, :endpoint) %>
+  bucket: <%= Rails.application.credentials.dig(:r2, :bucket) %>
+  region: auto
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required

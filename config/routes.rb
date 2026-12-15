@@ -1,0 +1,29 @@
+Rails.application.routes.draw do
+  root "pages#home"
+  get "start", to: "pages#start"
+
+  get "auth/hackclub", to: "sessions#new", as: :login
+  get "auth/callback", to: "sessions#callback"
+  delete "logout", to: "sessions#destroy"
+  get "dev_login", to: "sessions#dev" if Rails.env.development?
+
+  get "hackatime/connect", to: "hackatime#connect", as: :hackatime_connect
+  get "hackatime/callback", to: "hackatime#callback"
+
+  resources :projects, except: [ :show, :destroy ] do
+    get :ship, on: :member, action: :ship_form
+    post :ship, on: :member
+    post :sync, on: :collection
+  end
+
+  namespace :admin do
+    root "projects#index"
+    resources :projects, only: [ :index ] do
+      post :approve, on: :member
+      post :send_back, on: :member
+      post :fulfill, on: :member
+    end
+  end
+
+  get "up" => "rails/health#show", as: :rails_health_check
+end

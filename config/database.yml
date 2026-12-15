@@ -1,0 +1,18 @@
+# Postgres everywhere. Development and test use the Postgres on your machine.
+# Production reads its connection URL from the DATABASE_URL environment variable, set by the host.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+
+development:
+  <<: *default
+  database: clanker_development
+
+test:
+  <<: *default
+  database: clanker_test
+
+production:
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>

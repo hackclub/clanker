@@ -1,0 +1,56 @@
+<h1>3 hours =<br>$20 of AI</h1>
+<hr>
+<p>Build <i>anything</i>. Work on it for 3 hours. Hack Club pays for a month of ChatGPT, Claude, Gemini, or Grok.</p>
+<p class="start"><%= link_to (current_user ? "Go to your projects!" : "Click here to start!"), (current_user ? projects_path : start_path) %></p>
+<p class="small">[ <a href="#plans">Plans</a> | <a href="#rules">Rules</a> | <a href="#faq">FAQ</a> | <a href="https://hackclub.com/slack">Slack</a> ] &nbsp; Ends <%= Clanker::DEADLINE.strftime("%B %-d") %>. A Hack Club program by @cskartikey.</p>
+
+<h2 id="how">How it works</h2>
+<ol>
+  <li>Build a project. Any project.</li>
+  <li>Work on it for 3 hours. Hackatime keeps count.</li>
+  <li>Ship it and tell us which AI plan you want.</li>
+  <li>We pay for one month of it.</li>
+</ol>
+
+<h2 id="plans">Pick your plan</h2>
+<p>A $20 plan costs 3 hours. Want a bigger plan? Work longer: anything over $20 costs 1 hour for every $5.</p>
+<div class="tablewrap">
+  <table>
+    <tr><th>Plan</th><th>Price per month</th><th>You work</th></tr>
+    <% Plan.by_provider.each do |provider, plans| %>
+      <tr><th colspan="3"><%= provider %></th></tr>
+      <% plans.each do |plan| %>
+        <tr><td><%= plan.name %></td><td class="num">$<%= plan.format_price %></td><td class="num"><%= plan.hours %> hours</td></tr>
+      <% end %>
+    <% end %>
+  </table>
+</div>
+
+<h2 id="rules">Rules</h2>
+<ul>
+  <li>You have to be 13 to 18 years old.</li>
+  <li>Your project can be hardware or software.</li>
+  <li>It has to be open source: a public repo with a README and more than one commit.</li>
+  <li>It has to be a personal project, something you build because you want it to exist. Nothing made for school, and no paid work.</li>
+  <li>Your hours are counted with <a href="https://hackatime.hackclub.com">Hackatime</a>, starting <%= Clanker::START_DATE.strftime("%B %-d, %Y") %>.</li>
+  <li>To ship, it has to work, and anyone has to be able to try it from a link without building it themselves. A video doesn't count for software.</li>
+  <li>When you ship we ask for a screenshot, your name, birthday and address.</li>
+</ul>
+
+<h2 id="faq">FAQ</h2>
+<dl class="faq">
+  <dt>Who is eligible?</dt>
+  <dd>Clanker is for high schoolers! You need to be 13 to 18 years old to take part.</dd>
+  <dt>How much does it cost?</dt>
+  <dd>100% free. We pay for the plan.</dd>
+  <dt>What types of projects count?</dt>
+  <dd>All kinds of technical projects, as long as it's open source!</dd>
+  <dt>Is this legit?</dt>
+  <dd>Yup. We're <a href="https://hackclub.com">Hack Club</a>, a nonprofit that's been running programs like this for years. Past ones: <a href="https://hackclub.com/arcade/">Arcade</a>, <a href="https://highseas.hackclub.com/">High Seas</a>, <a href="https://summer.hackclub.com/">Summer of Making</a>, <a href="https://flavortown.hackclub.com/">Flavortown</a> and <a href="https://stardance.hackclub.com/">Stardance</a>. Teens build projects, we send out real prizes.</dd>
+  <dt>I've got more questions...</dt>
+  <dd>Ask in the <a href="https://hackclub.com/slack">Hack Club Slack</a>!</dd>
+</dl>
+
+<hr>
+<p class="small">This page is best viewed at 800x600. Made by <a href="https://hackclub.com">Hack Club</a>.<br>
+[ <a href="https://hackclub.com/privacy-and-terms">Terms &amp; Privacy</a> | <a href="https://forms.hackclub.com/bounty">Fulfillment bounty</a> | <a href="https://security.hackclub.com">Security</a> ]</p>

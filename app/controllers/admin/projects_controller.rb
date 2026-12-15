@@ -1,0 +1,72 @@
+require "csv"
+
+# The review queue: look at each shipped project, approve it or send it back,
+# then mark it once the plan has been paid for.
+class Admin::ProjectsController < ApplicationController
+  before_action :require_admin!
+  before_action :set_project, only: [ :approve, :send_back, :fulfill ]
+
+  TABS = %w[waiting approved fulfilled].freeze
+
+  def index
+    @tab = TABS.include?(params[:tab]) ? params[:tab] : "waiting"
+    @counts = TABS.index_with { |tab| Project.public_send(tab).count }
+    @projects = Project.public_send(@tab).includes(:user, :reviewed_by).with_attached_screenshot.order(:shipped_at)
+
+    respond_to do |format|
+      format.html
+      format.csv { send_data unified_csv(@projects), filename: "clanker-#{@tab}-#{Date.current.iso8601}.csv" }
+    end
+  end
+
+  def approve
+    return redirect_to(admin_projects_path, alert: "That project isn't waiting for review.") unless @project.shipped? && !@project.approved?
+    @project.update!(approved_at: Time.current, reviewed_by: current_user, review_note: params[:note].presence)
+    redirect_to admin_projects_path, notice: "Approved #{@project.name}."
+  end
+
+  # Un-ships the project and shows the note to its owner, who can fix it and ship again.
+  def send_back
+    return redirect_to(admin_projects_path, alert: "That project has already been paid for.") if @project.fulfilled?
+    return redirect_to(admin_projects_path, alert: "Say what needs fixing, so they know.") if params[:note].blank?
+    @project.update!(shipped_at: nil, approved_at: nil, reviewed_by: current_user, review_note: params[:note])
+    redirect_to admin_projects_path, notice: "Sent #{@project.name} back."
+  end
+
+  def fulfill
+    return redirect_to(admin_projects_path(tab: "approved"), alert: "Approve it first.") unless @project.approved?
+    @project.update!(fulfilled_at: Time.current)
+    redirect_to admin_projects_path(tab: "approved"), notice: "Marked #{@project.name} as paid."
+  end
+
+  private
+
+  def set_project
+    @project = Project.find(params[:id])
+  end
+
+  # Columns named the way the Unified YSWS Database names them, plus a few of ours at the end.
+  def unified_csv(projects)
+    CSV.generate do |csv|
+      csv << [ "Code URL", "Playable URL", "First Name", "Last Name", "Email", "Screenshot", "Description",
+               "Address (Line 1)", "Address (Line 2)", "City", "State / Province", "Country", "ZIP / Postal Code",
+               "Birthday", "Override Hours Spent", "Override Hours Spent Justification",
+               "Slack ID", "Plan", "Plan Price", "Shipped At", "Approved At", "Paid At" ]
+      projects.each do |project|
+        user = project.user
+        csv << [ project.repo_url, project.playable_url, user.first_name, user.last_name, user.email,
+                 (url_for(project.screenshot) if project.screenshot.attached?), project.description,
+                 user.address_line1, user.address_line2, user.city, user.state, user.country, user.postal_code,
+                 user.birthday, project.hours, justification(project),
+                 user.slack_id, project.plan_info.name, project.plan_info.price,
+                 project.shipped_at&.iso8601, project.approved_at&.iso8601, project.fulfilled_at&.iso8601 ]
+      end
+    end
+  end
+
+  def justification(project)
+    [ "#{project.hours} hours tracked by Hackatime on project \"#{project.hackatime_project}\" since #{Clanker::START_DATE.iso8601}.",
+      ("Reviewed by #{project.reviewed_by.display_name}." if project.reviewed_by),
+      project.review_note.presence ].compact.join(" ")
+  end
+end

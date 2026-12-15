@@ -1,0 +1,59 @@
+<% content_for :title, "Clanker: Review" %>
+<p class="small"><%= link_to "<< Back to your projects", projects_path %></p>
+<h2 style="margin-top: 0 !important">Review</h2>
+<p>
+  [
+  <% Admin::ProjectsController::TABS.each_with_index do |tab, i| %>
+    <%= " | " unless i.zero? %>
+    <% label = "#{{ "waiting" => "Waiting", "approved" => "Approved, not paid", "fulfilled" => "Paid" }[tab]} (#{@counts[tab]})" %>
+    <%= tab == @tab ? tag.b(label) : link_to(label, admin_projects_path(tab: tab)) %>
+  <% end %>
+  ] &nbsp; <%= link_to "Download this list as CSV", admin_projects_path(tab: @tab, format: :csv) %>
+</p>
+
+<% if @projects.empty? %><p>Nothing here.</p><% end %>
+
+<% @projects.each do |project| %>
+  <% user = project.user %>
+  <div class="project">
+    <h3><%= project.name %> <span class="small">for <%= project.plan_info.name %> (<%= project.plan_info.format_price %>)</span></h3>
+    <p class="small">
+      Code: <%= link_to project.repo_url, project.repo_url, rel: "noopener nofollow", target: "_blank" %><br>
+      Try it: <%= link_to project.playable_url, project.playable_url, rel: "noopener nofollow", target: "_blank" %>
+    </p>
+    <% if project.screenshot.attached? %>
+      <%= image_tag project.screenshot, alt: "Screenshot of #{project.name}", class: "shot" %>
+    <% end %>
+    <p><%= project.description %></p>
+    <p>
+      <b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, from Hackatime project <code><%= project.hackatime_project %></code>
+      (Hackatime trust: <%= user.hackatime_trust_level.presence || "unknown" %>).
+      Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.
+    </p>
+    <p class="small">
+      <b><%= [ user.first_name, user.last_name ].compact_blank.join(" ") %></b>, <%= user.email %><%= ", Slack #{user.slack_id}" if user.slack_id.present? %><br>
+      Age <%= user.age || "unknown" %> (born <%= user.birthday.presence || "unknown" %>), age check: <%= user.verification_status.presence || "unknown" %><br>
+      <%= user.address_lines.join(", ").presence || "No address" %>
+    </p>
+    <% if project.review_note.present? %><p class="small">Note: <%= project.review_note %></p><% end %>
+
+    <% if project.fulfilled? %>
+      <p><b>Paid <%= project.fulfilled_at.strftime("%b %-d, %Y") %>.</b></p>
+    <% elsif project.approved? %>
+      <p>Approved <%= project.approved_at.strftime("%b %-d, %Y") %><%= " by #{project.reviewed_by.display_name}" if project.reviewed_by %>.</p>
+      <div class="row">
+        <%= button_to "Mark as paid", fulfill_admin_project_path(project), class: "btn", style: "font-weight: bold" %>
+      </div>
+    <% else %>
+      <%= form_with url: approve_admin_project_path(project), method: :post do |form| %>
+        <%= form.label :note, for: "note_#{project.id}" do %>Note (needed to send back; they see it)
+          <%= form.text_area :note, rows: 2, id: "note_#{project.id}" %>
+        <% end %>
+        <div class="row">
+          <%= form.submit "Approve", class: "btn", style: "font-weight: bold" %>
+          <%= form.submit "Send back", class: "btn", formaction: send_back_admin_project_path(project) %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

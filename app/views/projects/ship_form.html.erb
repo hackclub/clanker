@@ -1,0 +1,68 @@
+<% content_for :title, "Clanker: Ship #{@project.name}" %>
+<p class="small"><%= link_to "<< Back to your projects", projects_path %></p>
+<h2 style="margin-top: 0 !important">Ship <%= @project.name %></h2>
+<% unless @project.ready? %><p class="flash"><b>Test ship:</b> this project doesn't have its hours yet. This only works in development.</p><% end %>
+<p>Hours: <b><%= @project.hours %></b> of <b><%= @project.hours_needed %></b>. Last step.</p>
+
+<%= form_with url: ship_project_path(@project), method: :post, multipart: true do |form| %>
+  <%= render "errors", records: [ @project ] %>
+
+  <p><b>The project</b></p>
+  <%= fields_for :project, @project do |project_form| %>
+    <%= project_form.label :description do %>What is it?
+      <%= project_form.text_area :description, rows: 3, required: true %>
+    <% end %>
+    <%= project_form.label :playable_url do %>Link where anyone can try it
+      <%= project_form.text_field :playable_url, required: true, placeholder: "https://", inputmode: "url" %>
+    <% end %>
+    <p class="hint">A website, a download, or a demo. Not a video, and not just the source code. Hardware: link a demo video of it working.</p>
+    <%= render "screenshot_field", form: project_form, project: @project %>
+  <% end %>
+
+  <p><b>You</b> (from your Hack Club account)</p>
+  <p class="hint">Why we ask: Hack Club is a nonprofit and its programs are only for teenagers (18 and under), so we have to check your age before we can give you anything. Your name and mailing address are required on every Hack Club submission. We don't sell or share any of it, and you only do this once for all Hack Club programs.</p>
+  <% if @identity_stale %>
+    <p class="flash">Couldn't reach Hack Club Auth just now, so this may be out of date. If it looks wrong, <%= link_to "log in again", login_path %>.</p>
+  <% end %>
+  <p>
+    <%= [ current_user.first_name, current_user.last_name ].compact_blank.join(" ").presence || "[no name]" %><br>
+    <% if current_user.address? %>
+      <% current_user.address_lines.each do |line| %><%= line %><br><% end %>
+    <% else %>
+      [no mailing address yet]<br>
+    <% end %>
+    Birthday: <%= current_user.birthdate ? current_user.birthdate.strftime("%B %-d, %Y") : "[none]" %><br>
+    Age check: <%= { "verified" => "verified", "pending" => "being reviewed", "ineligible" => "not eligible" }.fetch(current_user.verification_status.to_s, "not done yet") %>
+  </p>
+
+  <% case current_user.verification_status %>
+  <% when "verified" %>
+  <% when "pending" %>
+    <p class="flash">Hack Club is reviewing your ID. That usually takes a day or so, and you'll get an email. Come back and ship then; your project and hours are saved.</p>
+  <% when "ineligible" %>
+    <p class="flash">Hack Club couldn't verify you as eligible (programs are for people 18 and under), so this project can't be shipped. If that's a mistake, ask in the Hack Club Slack.</p>
+  <% else %>
+    <p><a class="btn" href="<%= Providers.hack_club_verify_url(ship_project_url(@project)) %>"><b>Verify your age with Hack Club</b></a></p>
+    <p class="hint">Takes a couple of minutes with a school or government ID. You'll come right back here.</p>
+  <% end %>
+  <% unless current_user.address? %>
+    <p><a class="btn" href="<%= Providers.hack_club_address_url(ship_project_url(@project)) %>"><b>Add your mailing address</b></a></p>
+    <p class="hint">You'll come right back here.</p>
+  <% end %>
+  <% other_problems = Array(@identity_problems).grep_v(/verified your age|mailing address/) %>
+  <% if other_problems.any? %>
+    <ul class="errors" role="alert">
+      <% other_problems.each do |problem| %><li><%= problem %></li><% end %>
+    </ul>
+    <p>Fix that on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then <%= link_to "reload this page", ship_project_path(@project) %>.</p>
+  <% elsif @identity_problems.blank? %>
+    <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then reload this page.</p>
+  <% end %>
+
+  <p class="hint">We'll email you at <b><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
+
+  <div class="row">
+    <%= form.submit "Ship it!", class: "btn", style: "font-weight: bold", disabled: @identity_problems.present? %>
+    <%= link_to "Not yet", projects_path, class: "btn" %>
+  </div>
+<% end %>

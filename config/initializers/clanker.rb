@@ -1,0 +1,27 @@
+# Program settings.
+module Clanker
+  # Only Hackatime time logged on or after this date counts.
+  START_DATE = Date.new(2026, 12, 14)
+  # Hack Club programs are for people 18 and under.
+  DEADLINE = Date.new(2026, 12, 31)       # Last day to ship.
+  MAX_AGE = 18
+end
+
+# Production refuses to boot with anything missing, so a half-configured deploy fails at
+# startup instead of on someone's first login or upload. (Skipped while Docker builds assets.)
+if Rails.env.production? && ENV["SECRET_KEY_BASE_DUMMY"].blank?
+  credentials = Rails.application.credentials
+  needed = {
+    "hack_club_auth.client_id" => credentials.dig(:hack_club_auth, :client_id),
+    "hack_club_auth.client_secret" => credentials.dig(:hack_club_auth, :client_secret),
+    "hackatime.client_id" => credentials.dig(:hackatime, :client_id),
+    "hackatime.client_secret" => credentials.dig(:hackatime, :client_secret),
+    "r2.access_key_id" => credentials.dig(:r2, :access_key_id),
+    "r2.secret_access_key" => credentials.dig(:r2, :secret_access_key),
+    "r2.endpoint" => credentials.dig(:r2, :endpoint),
+    "r2.bucket" => credentials.dig(:r2, :bucket),
+    "DATABASE_URL (environment variable)" => ENV["DATABASE_URL"]
+  }
+  missing = needed.select { |_, value| value.blank? }.keys
+  abort "Clanker can't start. Missing: #{missing.join(', ')}. Everything but DATABASE_URL lives in Rails credentials." if missing.any?
+end

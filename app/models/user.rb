@@ -1,0 +1,64 @@
+class User < ApplicationRecord
+  ADDRESS_FIELDS = %i[address_line1 address_line2 city state postal_code country].freeze
+
+  has_many :projects, dependent: :destroy
+
+  encrypts :hackatime_token, :hca_token
+  encrypts :birthday, *ADDRESS_FIELDS
+
+  # Needed before a project can ship (the fields Hack Club requires for every YSWS submission).
+  # They all come from the person's Hack Club Auth account, never from a form here.
+  validate :identity_complete, on: :ship
+
+  # Copies what Hack Club Auth knows about the person (the "identity" from /api/v1/me).
+  def apply_identity(identity)
+    address = Array(identity["addresses"]).then { |list| list.find { |a| a["primary"] } || list.first } || {}
+    assign_attributes(
+      email: identity["primary_email"].presence || email,
+      first_name: identity["first_name"], last_name: identity["last_name"],
+      name: [ identity["first_name"], identity["last_name"] ].compact_blank.join(" ").presence || name,
+      slack_id: identity["slack_id"].presence || slack_id,
+      birthday: identity["birthday"],
+      verification_status: identity["verification_status"], ysws_eligible: identity["ysws_eligible"],
+      address_line1: address["line_1"], address_line2: address["line_2"], city: address["city"],
+      state: address["state"], postal_code: address["postal_code"], country: address["country"]
+    )
+  end
+
+  def address? = [ address_line1, city, postal_code, country ].all?(&:present?)
+  def address_lines
+    [ address_line1, address_line2, [ city, state, postal_code ].compact_blank.join(", "), country ].compact_blank
+  end
+
+  # Hack Club Auth's answer on whether this is a real teenager:
+  # "verified", "pending" (being reviewed), "needs_submission" or "ineligible".
+  def verified? = verification_status == "verified"
+
+  def hackatime_connected? = hackatime_token.present?
+  def hackatime_banned? = hackatime_trust_level == "red"
+  def display_name = first_name.presence || name.presence || email.presence || "you"
+
+  def birthdate
+    Date.iso8601(birthday.to_s)
+  rescue ArgumentError
+    nil
+  end
+
+  def age(today = Date.current)
+    return nil unless birthdate
+    today.year - birthdate.year - (today.strftime("%m%d") < birthdate.strftime("%m%d") ? 1 : 0)
+  end
+
+  private
+
+  def identity_complete
+    errors.add(:base, "Hack Club hasn't verified your age yet") unless verified?
+    errors.add(:base, "Your Hack Club account has no name on it") if first_name.blank? || last_name.blank?
+    errors.add(:base, "Your Hack Club account has no mailing address on it") unless address?
+    if birthdate.nil?
+      errors.add(:base, "Your Hack Club account has no birthday on it")
+    elsif age > Clanker::MAX_AGE
+      errors.add(:base, "Hack Club programs are for people #{Clanker::MAX_AGE} and under")
+    end
+  end
+end

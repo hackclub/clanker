@@ -1,0 +1,14 @@
+en:
+  activerecord:
+    attributes:
+      project:
+        name: "Project name"
+        repo_url: "Repo link"
+        playable_url: "Link where anyone can try it"
+        description: "Description"
+        plan: "AI plan"
+      user:
+        address_line1: "Address line 1"
+        address_line2: "Address line 2"
+        state: "State or province"
+        postal_code: "ZIP or postal code"

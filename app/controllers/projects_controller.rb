@@ -1,0 +1,161 @@
+class ProjectsController < ApplicationController
+  before_action :require_user!
+  before_action :set_project, only: [ :edit, :update, :ship_form, :ship ]
+  before_action :refuse_if_shipped, only: [ :edit, :update, :ship_form, :ship ]
+  before_action :load_hackatime, only: [ :new, :create, :edit, :update ]
+
+  def index
+    @projects = current_user.projects.with_attached_screenshot.order(created_at: :desc)
+    sync_projects(@projects) if @projects.any? { |project| stale?(project) }
+  end
+
+  def new
+    @project = current_user.projects.new(plan: Plan.keys.first)
+  end
+
+  def create
+    @project = current_user.projects.new(project_params)
+    @project.apply_totals(@totals)
+    if @project.save
+      redirect_to projects_path, notice: "Project created. Go build!"
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+  end
+
+  def update
+    @project.assign_attributes(project_params)
+    @project.apply_totals(@totals)
+    if @project.save
+      redirect_to projects_path, notice: "Project saved."
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def sync
+    if !current_user.hackatime_connected?
+      redirect_to projects_path, alert: "Link Hackatime first."
+    elsif sync_projects(current_user.projects)
+      redirect_to projects_path, notice: "Hours refreshed."
+    else
+      redirect_to projects_path, alert: "Couldn't reach Hackatime just now. Try again in a minute."
+    end
+  end
+
+  # The last step: project details, plus a check that the person's Hack Club account has
+  # the name, birthday and address every YSWS submission needs.
+  def ship_form
+    return unless shippable?
+    current_user.valid?(:ship)
+    @identity_problems = current_user.errors.full_messages
+    current_user.errors.clear
+  end
+
+  def ship
+    return unless shippable?
+
+    @project.assign_attributes(ship_project_params)
+    project_ok = @project.valid?(:ship)
+    user_ok = current_user.valid?(:ship)
+
+    if project_ok && user_ok
+      Project.transaction do
+        current_user.save!
+        @project.shipped_at = Time.current
+        @project.save!
+      end
+      redirect_to projects_path, notice: "Shipped! We'll review it and email you about your plan."
+    else
+      @identity_problems = current_user.errors.full_messages
+      current_user.errors.clear
+      render :ship_form, status: :unprocessable_entity
+    end
+  end
+
+  private
+
+  def set_project
+    @project = current_user.projects.find(params[:id])
+  end
+
+  def refuse_if_shipped
+    redirect_to projects_path, alert: "That project is already shipped, so it can't be changed." if @project.shipped?
+  end
+
+  # Re-checks the hours with Hackatime, then explains what's missing if the project can't ship yet.
+  def shippable?
+    # Logins from before we stored a Hack Club Auth token have no way to fetch name, address or birthday.
+    if current_user.hca_token.blank?
+      redirect_to login_path, allow_other_host: true
+      return false
+    end
+    sync_projects([ @project ])
+    refresh_identity
+    problem =
+      if current_user.hackatime_banned?
+        "Your Hackatime account is banned, so its hours can't be used here. Ask in Slack if you think that's a mistake."
+      elsif !@project.ready? && !test_ship?
+        "Not yet: you need #{@project.hours_needed} hours and you have #{@project.hours}."
+      end
+    redirect_to projects_path, alert: problem if problem
+    problem.nil?
+  end
+
+  # Development only: lets you try the ship form without doing the hours.
+  def test_ship? = Rails.env.development?
+  helper_method :test_ship?
+
+  def project_params
+    params.expect(project: [ :name, :description, :repo_url, :playable_url, :hackatime_project, :plan, :screenshot ])
+  end
+
+  def ship_project_params
+    params.expect(project: [ :description, :playable_url, :screenshot ])
+  end
+
+  # Pull the latest name, birthday and address from Hack Club Auth, so fixes made there show up here.
+  def refresh_identity
+    current_user.apply_identity(Providers.hack_club_identity(current_user.hca_token))
+    current_user.save!
+  rescue OauthClient::Error, KeyError, SocketError, SystemCallError, Timeout::Error => error
+    Rails.logger.warn("Hack Club Auth refresh failed: #{error.message}")
+    @identity_stale = true
+  end
+
+  def stale?(project)
+    !project.shipped? && project.hackatime_project.present? && (project.synced_at.nil? || project.synced_at < 2.minutes.ago)
+  end
+
+  # For the project form: time per Hackatime project since the start date.
+  # Only projects with time since then can be picked.
+  def load_hackatime
+    @totals = fetch_stats || {}
+    @hackatime_names = @totals.keys
+  end
+
+  # Returns { "project name" => seconds since the start date }, or nil if Hackatime can't be reached.
+  def fetch_stats
+    return nil unless current_user.hackatime_connected?
+    stats = Providers.hackatime_stats(current_user)
+    current_user.update(hackatime_trust_level: stats[:trust_level]) if stats[:trust_level] != current_user.hackatime_trust_level
+    stats[:totals]
+  rescue OauthClient::Error, SocketError, SystemCallError, Timeout::Error => error
+    Rails.logger.warn("Hackatime fetch failed: #{error.message}")
+    @hackatime_failed = true
+    flash.now[:alert] = "Couldn't reach Hackatime just now. Hours may be out of date."
+    nil
+  end
+
+  def sync_projects(projects)
+    totals = fetch_stats or return false
+    projects.reject(&:shipped?).each do |project|
+      project.apply_totals(totals)
+      project.save if project.changed?
+    end
+    true
+  end
+end

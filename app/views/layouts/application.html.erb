@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= content_for(:title) || "Clanker: 3 hours = $20 of AI" %></title>
+  <meta name="description" content="A Hack Club YSWS. Build anything for 3 hours and Hack Club pays for a month of a $20 AI plan.">
+  <%= csrf_meta_tags %>
+  <%= csp_meta_tag %>
+  <%= stylesheet_link_tag :app %>
+  <% if Rails.env.production? %>
+    <!-- Privacy-friendly analytics by Plausible -->
+    <script async src="https://plausible.io/js/pa-kB4coPxHEN0WhhHVaGjLL.js"></script>
+    <script>
+      window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+      plausible.init()
+    </script>
+  <% end %>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="name"><%= content_for(:title) || "Clanker: 3 hours = $20 of AI" %> - Web Navigator</span>
+    <span class="winbtns" aria-hidden="true"><span>_</span><span>X</span></span>
+  </div>
+  <div class="menubar" aria-hidden="true">
+    <span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span><span><u>G</u>o</span><span><u>B</u>ookmarks</span><span><u>H</u>elp</span>
+  </div>
+  <div class="location" aria-hidden="true">
+    <span>Location:</span>
+    <div class="url">http://clanker.hackclub.com<%= request.path %></div>
+  </div>
+
+  <main class="page">
+    <% if notice.present? %><p class="flash" role="status"><%= notice %></p><% end %>
+    <% if alert.present? %><p class="flash" role="alert"><b>Hold on:</b> <%= alert %></p><% end %>
+    <%= yield %>
+  </main>
+
+  <div class="statusbar" aria-hidden="true"><div>Document: Done</div></div>
+</div>
+</body>
+</html>

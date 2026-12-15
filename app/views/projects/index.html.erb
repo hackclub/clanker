@@ -1,0 +1,64 @@
+<% content_for :title, "Clanker: Your projects" %>
+<div class="row" style="justify-content: space-between; max-width: 780px">
+  <span class="small">Logged in as <b><%= current_user.display_name %></b></span>
+  <%= button_to "Log out", logout_path, method: :delete, class: "btn" %>
+</div>
+<h2 style="margin-top: 0 !important">Your projects</h2>
+
+<% unless current_user.hackatime_connected? %>
+  <div class="project">
+    <h3>Step 1: link Hackatime</h3>
+    <p>Hackatime counts the hours you code. No Hackatime account yet? <a href="https://hackatime.hackclub.com">Set it up first</a> (5 minutes), then come back.</p>
+    <p><%= link_to "Link Hackatime", hackatime_connect_path, class: "btn" %></p>
+  </div>
+<% end %>
+
+<% if @projects.empty? %>
+  <p>No projects yet. Make one and start the clock.</p>
+<% end %>
+
+<% @projects.each do |project| %>
+  <div class="project">
+    <h3><%= project.name %></h3>
+    <% if !project.shipped? && project.review_note.present? %>
+      <p class="flash"><b>Sent back by a reviewer:</b> <%= project.review_note %> Fix it, then ship again.</p>
+    <% end %>
+    <p class="small"><%= link_to project.repo_url, project.repo_url, rel: "noopener nofollow" %> &nbsp;|&nbsp; Going for <b><%= project.plan_info.name %></b></p>
+    <% if project.screenshot.attached? %>
+      <%= image_tag project.screenshot, alt: "Screenshot of #{project.name}", class: "shot" %>
+    <% end %>
+    <% if project.shipped? %>
+      <% if project.fulfilled? %>
+        <p><b>Done!</b> Your <%= project.plan_info.name %> plan has been sent. Check your email.</p>
+      <% elsif project.approved? %>
+        <p><b>Approved!</b> We'll email you about your <%= project.plan_info.name %> plan soon.</p>
+      <% else %>
+        <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.</b> We'll review it and email you about your plan.</p>
+      <% end %>
+    <% elsif project.hackatime_project.blank? %>
+      <p>No Hackatime project picked yet, so no hours are being counted.</p>
+      <p><%= link_to "Pick a Hackatime project", edit_project_path(project), class: "btn" %></p>
+    <% else %>
+      <div class="meter" role="img" aria-label="<%= project.percent %> percent done"><div style="width: <%= project.percent %>%"></div></div>
+      <p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime project <code><%= project.hackatime_project %></code>.</p>
+      <div class="row">
+        <% if project.ready? %>
+          <%= link_to "Ship it!", ship_project_path(project), class: "btn", style: "font-weight: bold" %>
+        <% end %>
+        <% if !project.ready? && test_ship? %>
+          <%= link_to "Test ship (dev only, skips the hours)", ship_project_path(project), class: "btn" %>
+        <% end %>
+        <%= link_to "Edit", edit_project_path(project), class: "btn" %>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="row">
+  <%= link_to "New project", new_project_path, class: "btn" %>
+  <% if @projects.any? && current_user.hackatime_connected? %>
+    <%= button_to "Refresh hours", sync_projects_path, class: "btn" %>
+  <% end %>
+</div>
+<p class="hint">Only Hackatime time from <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> onward counts. To ship you'll also need a screenshot, a link where anyone can try it, and your name, birthday and address.</p>
+<% if current_user.admin? %><p class="small"><%= link_to "Review shipped projects (admin)", admin_root_path %></p><% end %>
