@@ -4,6 +4,14 @@ Rails.application.configure do
   # Uploaded screenshots: local disk in development, Cloudflare R2 in production once its credentials are set.
   config.active_storage.service = :r2
 
+  # Screenshots are only reachable through /projects/:id/screenshot, which checks who is asking.
+  # Active Storage's own public, never-expiring links are switched off.
+  config.active_storage.draw_routes = false
+
+  # Only answer for our own domain. Add more under `extra_hosts:` in credentials if the host needs them.
+  config.hosts = [ "clanker.hackclub.com", *Array(Rails.application.credentials.extra_hosts) ]
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Code is not reloaded between requests.
@@ -46,9 +54,9 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Nothing here needs a shared cache or a durable job queue (the only jobs are Active Storage's
-  # own housekeeping), so both stay in-process and there is one database to look after.
-  config.cache_store = :memory_store
+  # The cache lives in Postgres (same database), so rate limits hold across servers and deploys.
+  # Jobs stay in-process: the only ones are Active Storage's own housekeeping.
+  config.cache_store = :solid_cache_store
   config.active_job.queue_adapter = :async
 
   # Ignore bad email addresses and do not raise email delivery errors.

@@ -19,9 +19,11 @@ class OauthClient
   # Returns the access token string.
   def exchange(code:, redirect_uri:)
     ensure_configured!
-    response = Net::HTTP.post_form(URI("#{@site}/oauth/token"),
-      client_id: @client_id, client_secret: @client_secret, code: code,
+    uri = URI("#{@site}/oauth/token")
+    request = Net::HTTP::Post.new(uri)
+    request.set_form_data(client_id: @client_id, client_secret: @client_secret, code: code,
       redirect_uri: redirect_uri, grant_type: "authorization_code")
+    response = send_request(uri, request)
     parse(response).fetch("access_token") { raise Error, "No access token in response" }
   end
 
@@ -30,11 +32,17 @@ class OauthClient
     request = Net::HTTP::Get.new(uri)
     request["Authorization"] = "Bearer #{token}"
     request["Accept"] = "application/json"
-    response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) { |http| http.request(request) }
-    parse(response)
+    parse(send_request(uri, request))
   end
 
   private
+
+  # Always HTTPS, and never waits forever on a slow provider.
+  def send_request(uri, request)
+    Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) { |http| http.request(request) }
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => error
+    raise Error, "Couldn't reach #{@site}: #{error.class}"
+  end
 
   def ensure_configured!
     raise NotConfigured, "OAuth client ID and secret are not set" if @client_id.blank? || @client_secret.blank?

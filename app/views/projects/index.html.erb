@@ -25,7 +25,7 @@
     <% end %>
     <p class="small"><%= link_to project.repo_url, project.repo_url, rel: "noopener nofollow" %> &nbsp;|&nbsp; Going for <b><%= project.plan_info.name %></b></p>
     <% if project.screenshot.attached? %>
-      <%= image_tag project.screenshot, alt: "Screenshot of #{project.name}", class: "shot" %>
+      <%= image_tag screenshot_project_path(project), alt: "Screenshot of #{project.name}", class: "shot" %>
     <% end %>
     <% if project.shipped? %>
       <% unless project.feedback_given? %>

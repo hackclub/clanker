@@ -35,8 +35,11 @@
     <% else %>
       <p class="small">No projects yet.</p>
     <% end %>
-    <% unless user == current_user %>
-      <%= button_to (user.admin? ? "Remove admin" : "Make admin"), toggle_admin_admin_user_path(user), class: "btn" %>
-    <% end %>
+    <div class="row">
+      <% unless user == current_user %>
+        <%= button_to (user.admin? ? "Remove admin" : "Make admin"), toggle_admin_admin_user_path(user), class: "btn" %>
+      <% end %>
+      <%= button_to "Log out everywhere", log_out_admin_user_path(user), class: "btn" %>
+    </div>
   </div>
 <% end %>

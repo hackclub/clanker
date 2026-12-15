@@ -4,7 +4,16 @@ class ApplicationController < ActionController::Base
   private
 
   def current_user
-    @current_user ||= User.find_by(id: session[:user_id]) if session[:user_id]
+    return @current_user if defined?(@current_user)
+    user = User.find_by(id: session[:user_id]) if session[:user_id]
+    # A login stops counting once the person's session_epoch moves past the one it was made with.
+    @current_user = user if user && session[:epoch].to_i == user.session_epoch
+  end
+
+  def log_in(user)
+    reset_session
+    session[:user_id] = user.id
+    session[:epoch] = user.session_epoch
   end
 
   def require_user!

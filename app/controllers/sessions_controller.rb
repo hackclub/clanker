@@ -1,4 +1,6 @@
 class SessionsController < ApplicationController
+  rate_limit to: 20, within: 1.minute, only: [ :new, :callback ], with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
+
   def new
     redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state),
       allow_other_host: true
@@ -18,8 +20,7 @@ class SessionsController < ApplicationController
     user.hca_token = token
     user.save!
 
-    reset_session
-    session[:user_id] = user.id
+    log_in(user)
     redirect_to projects_path
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
@@ -43,8 +44,7 @@ class SessionsController < ApplicationController
       user.projects.create!(name: "Pocket synth", repo_url: "https://github.com/hackclub/clanker", plan: Plan.keys.first,
         hackatime_projects: [ "pocket-synth" ], tracked_seconds: (3.2 * 3600).to_i, synced_at: Time.current)
     end
-    reset_session
-    session[:user_id] = user.id
+    log_in(user)
     redirect_to projects_path
   end
 end

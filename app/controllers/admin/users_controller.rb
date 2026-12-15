@@ -12,6 +12,13 @@ class Admin::UsersController < ApplicationController
     @total = User.count
   end
 
+  # Ends every login this person has, on every device.
+  def log_out
+    user = User.find(params[:id])
+    user.increment!(:session_epoch)
+    redirect_to admin_users_path, notice: "#{user.display_name} has been logged out everywhere."
+  end
+
   def toggle_admin
     user = User.find(params[:id])
     return redirect_to(admin_users_path, alert: "You can't remove your own admin access.") if user == current_user

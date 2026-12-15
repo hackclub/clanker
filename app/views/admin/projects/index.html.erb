@@ -22,7 +22,7 @@
       Try it: <%= link_to project.playable_url, project.playable_url, rel: "noopener nofollow", target: "_blank" %>
     </p>
     <% if project.screenshot.attached? %>
-      <%= image_tag project.screenshot, alt: "Screenshot of #{project.name}", class: "shot" %>
+      <%= image_tag screenshot_project_path(project), alt: "Screenshot of #{project.name}", class: "shot" %>
     <% end %>
     <p><%= project.description %></p>
     <p>

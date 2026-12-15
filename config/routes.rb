@@ -16,6 +16,7 @@ Rails.application.routes.draw do
     get :feedback, on: :member, action: :feedback_form
     post :feedback, on: :member
     post :sync, on: :collection
+    get :screenshot, on: :member, to: "screenshots#show"
   end
 
   namespace :admin do
@@ -23,6 +24,7 @@ Rails.application.routes.draw do
     get "user", to: redirect("/admin/users")
     resources :users, only: [ :index ] do
       post :toggle_admin, on: :member
+      post :log_out, on: :member
     end
     resources :projects, only: [ :index ] do
       post :approve, on: :member

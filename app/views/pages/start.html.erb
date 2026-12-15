@@ -32,7 +32,7 @@
   <p class="start"><%= link_to "Create your Hack Club account", login_path %></p>
 </section>
 
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   // Without JavaScript both paths stay visible; with it, show one at a time.

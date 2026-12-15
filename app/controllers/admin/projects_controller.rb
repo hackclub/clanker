@@ -3,6 +3,7 @@ require "csv"
 # The review queue: look at each shipped project, approve it or send it back,
 # then mark it once the plan has been paid for.
 class Admin::ProjectsController < ApplicationController
+  include ActiveStorage::SetCurrent
   before_action :require_admin!
   before_action :set_project, only: [ :approve, :send_back, :fulfill ]
 
@@ -45,6 +46,7 @@ class Admin::ProjectsController < ApplicationController
     @project = Project.find(params[:id])
   end
 
+  # Screenshot links in the CSV work for 7 days, long enough to import them somewhere else.
   # Columns named the way the Unified YSWS Database names them, plus a few of ours at the end.
   def unified_csv(projects)
     CSV.generate do |csv|
@@ -55,15 +57,21 @@ class Admin::ProjectsController < ApplicationController
                "How did you hear about this?", "NPS Score", "What are we doing well?", "How can we improve?" ]
       projects.each do |project|
         user = project.user
-        csv << [ project.repo_url, project.playable_url, user.first_name, user.last_name, user.email,
-                 (url_for(project.screenshot) if project.screenshot.attached?), project.description,
+        csv << safe_cells([ project.repo_url, project.playable_url, user.first_name, user.last_name, user.email,
+                 (project.screenshot.url(expires_in: 7.days) if project.screenshot.attached?), project.description,
                  user.address_line1, user.address_line2, user.city, user.state, user.country, user.postal_code,
                  user.birthday, project.hours, justification(project),
                  user.slack_id, project.plan_info.name, project.plan_info.price,
                  project.shipped_at&.iso8601, project.approved_at&.iso8601, project.fulfilled_at&.iso8601,
-                 project.heard_from, project.nps_score, project.doing_well, project.improve ]
+                 project.heard_from, project.nps_score, project.doing_well, project.improve ])
       end
     end
+  end
+
+  # People type these values. A cell starting with = + - or @ would run as a formula when the CSV
+  # is opened in a spreadsheet, so those get a leading apostrophe.
+  def safe_cells(cells)
+    cells.map { |cell| cell.is_a?(String) && cell.match?(/\A[=+\-@\t\r]/) ? "'#{cell}" : cell }
   end
 
   def justification(project)

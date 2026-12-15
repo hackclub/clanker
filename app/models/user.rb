@@ -5,7 +5,7 @@ class User < ApplicationRecord
 
   has_many :projects, dependent: :destroy
 
-  def dev? = hca_id == DEV_HCA_ID
+  def dev? = Rails.env.development? && hca_id == DEV_HCA_ID
 
   # Optional "get to know you" questions, from Hack Club's welcome survey. Answers live in welcome_survey.
   WELCOME_QUESTIONS = {

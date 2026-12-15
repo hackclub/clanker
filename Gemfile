@@ -36,3 +36,4 @@ group :development do
 end
 gem "aws-sdk-s3", require: false
 gem "csv"
+gem "solid_cache"
