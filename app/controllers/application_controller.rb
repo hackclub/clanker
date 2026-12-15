@@ -16,6 +16,15 @@ class ApplicationController < ActionController::Base
     session[:epoch] = user.session_epoch
   end
 
+  # Sends a PostHog event for the logged-in person. Analytics must never break a request, so
+  # any failure is logged and ignored.
+  def capture_event(event, properties = {}, user: current_user)
+    return unless user
+    PostHog.capture(distinct_id: user.posthog_distinct_id, event: event, properties: properties)
+  rescue StandardError => error
+    Rails.logger.warn("PostHog capture failed: #{error.message}")
+  end
+
   def require_user!
     redirect_to start_path, alert: "Log in first." unless current_user
   end

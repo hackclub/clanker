@@ -7,7 +7,10 @@ class SurveysController < ApplicationController
 
   def update
     answers = params.fetch(:survey, {}).permit(*User::WELCOME_QUESTIONS.keys).to_h.transform_values(&:strip).compact_blank
-    current_user.update!(welcome_survey: current_user.welcome_survey.merge(answers)) if answers.any?
+    if answers.any?
+      current_user.update!(welcome_survey: current_user.welcome_survey.merge(answers))
+      capture_event("survey_submitted", { questions_answered: answers.size })
+    end
     redirect_to projects_path, notice: (answers.any? ? "Thanks for telling us about yourself!" : nil)
   end
 end

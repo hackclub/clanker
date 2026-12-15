@@ -22,6 +22,7 @@ class HackatimeController < ApplicationController
       return redirect_to(projects_path, alert: "That Hackatime account is already linked to a different Clanker account.")
     end
     current_user.update!(hackatime_token: token, hackatime_uid: uid)
+    capture_event("hackatime_linked")
     redirect_to projects_path, notice: "Hackatime linked."
   rescue OauthClient::Error => error
     Rails.logger.warn("Hackatime link failed: #{error.message}")

@@ -7,6 +7,15 @@ class User < ApplicationRecord
 
   def dev? = Rails.env.development? && hca_id == DEV_HCA_ID
 
+  # PostHog distinct id: the primary key, not the email or name (those change and are PII).
+  # posthog-rails reads this to attach the signed-in user to captured exceptions.
+  def posthog_distinct_id = id.to_s
+
+  # Person properties sent with identify (PII belongs on the person, never on events).
+  def posthog_properties
+    { email: email, name: name, admin: admin? }.compact
+  end
+
   # Optional "get to know you" questions, from Hack Club's welcome survey. Answers live in welcome_survey.
   WELCOME_QUESTIONS = {
     "first_program" => "Which Hack Club program did you sign up for when you joined Hack Club?",

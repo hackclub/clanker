@@ -19,6 +19,8 @@ class ProjectsController < ApplicationController
     @project = current_user.projects.new(project_params)
     @project.apply_totals(@totals)
     if @project.save
+      capture_event("project_created", { project_id: @project.id, plan: @project.plan,
+        hackatime_project_count: @project.hackatime_projects.size })
       redirect_to projects_path, notice: "Project created. Go build!"
     else
       render :new, status: :unprocessable_entity
@@ -70,6 +72,8 @@ class ProjectsController < ApplicationController
         @project.shipped_at = Time.current
         @project.save!
       end
+      capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
+      PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
       redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it and email you about your plan."
     else
       @identity_problems = current_user.errors.full_messages
@@ -87,6 +91,8 @@ class ProjectsController < ApplicationController
     return redirect_to(projects_path) unless @project.shipped? && !@project.feedback_given?
     @project.assign_attributes(params.expect(project: [ :heard_from, :nps_score, :doing_well, :improve ]))
     if @project.save(context: :feedback)
+      capture_event("feedback_submitted", { project_id: @project.id, plan: @project.plan,
+        nps_score: @project.nps_score, heard_from: @project.heard_from })
       redirect_to survey_path, notice: "Thanks!"
     else
       render :feedback_form, status: :unprocessable_entity

@@ -23,6 +23,7 @@ class Admin::ProjectsController < ApplicationController
   def approve
     return redirect_to(admin_projects_path, alert: "That project isn't waiting for review.") unless @project.shipped? && !@project.approved?
     @project.update!(approved_at: Time.current, reviewed_by: current_user, review_note: params[:note].presence)
+    capture_event("project_approved", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
     redirect_to admin_projects_path, notice: "Approved #{@project.name}."
   end
 
@@ -31,12 +32,14 @@ class Admin::ProjectsController < ApplicationController
     return redirect_to(admin_projects_path, alert: "That project has already been paid for.") if @project.fulfilled?
     return redirect_to(admin_projects_path, alert: "Say what needs fixing, so they know.") if params[:note].blank?
     @project.update!(shipped_at: nil, approved_at: nil, reviewed_by: current_user, review_note: params[:note])
+    capture_event("project_sent_back", { project_id: @project.id, plan: @project.plan })
     redirect_to admin_projects_path, notice: "Sent #{@project.name} back."
   end
 
   def fulfill
     return redirect_to(admin_projects_path(tab: "approved"), alert: "Approve it first.") unless @project.approved?
     @project.update!(fulfilled_at: Time.current)
+    capture_event("project_fulfilled", { project_id: @project.id, plan: @project.plan })
     redirect_to admin_projects_path(tab: "approved"), notice: "Marked #{@project.name} as paid."
   end
 

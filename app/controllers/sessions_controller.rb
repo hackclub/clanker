@@ -16,11 +16,15 @@ class SessionsController < ApplicationController
     identity = Providers.hack_club_identity(token)
 
     user = User.find_or_initialize_by(hca_id: identity.fetch("id"))
+    is_new_user = user.new_record?
     user.apply_identity(identity)
     user.hca_token = token
     user.save!
 
     log_in(user)
+    identify_in_posthog(user)
+    capture_event("user_logged_in", { is_new_user: is_new_user }, user: user)
+    PostHogLogs.info("user logged in", is_new_user: is_new_user, posthogDistinctId: user.posthog_distinct_id)
     redirect_to projects_path
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
@@ -28,7 +32,9 @@ class SessionsController < ApplicationController
   end
 
   def destroy
+    capture_event("user_logged_out")
     reset_session
+    flash[:posthog_reset] = true # the layout calls posthog.reset() once, so the next visitor starts clean
     redirect_to root_path, notice: "Logged out."
   end
 
@@ -45,6 +51,17 @@ class SessionsController < ApplicationController
         hackatime_projects: [ "pocket-synth" ], tracked_seconds: (3.2 * 3600).to_i, synced_at: Time.current)
     end
     log_in(user)
+    identify_in_posthog(user)
     redirect_to projects_path
+  end
+
+  private
+
+  # Sets the person's properties on the stable distinct id (the user's primary key). Analytics must
+  # never break login, so any failure is logged and ignored.
+  def identify_in_posthog(user)
+    PostHog.identify(distinct_id: user.posthog_distinct_id, properties: user.posthog_properties)
+  rescue StandardError => error
+    Rails.logger.warn("PostHog identify failed: #{error.message}")
   end
 end

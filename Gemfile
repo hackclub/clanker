@@ -28,6 +28,9 @@ gem "thruster", require: false
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
+
+  # Loads .env (PostHog keys) in development and test
+  gem "dotenv-rails"
 end
 
 group :development do
@@ -35,5 +38,13 @@ group :development do
   gem "web-console"
 end
 gem "aws-sdk-s3", require: false
+
+# PostHog
+gem "posthog-ruby", "~> 3.0", require: "posthog"
+gem "posthog-rails", "~> 3.0"
 gem "csv"
 gem "solid_cache"
+
+gem "opentelemetry-sdk", ">= 1.14"
+gem "opentelemetry-logs-sdk", ">= 0.8.1"
+gem "opentelemetry-exporter-otlp-logs", ">= 0.7.1"
