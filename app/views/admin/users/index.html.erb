@@ -1,0 +1,42 @@
+<% content_for :title, "Clanker: Users" %>
+<p class="small"><%= link_to "<< Back to your projects", projects_path %> &nbsp;|&nbsp; <%= link_to "Review projects", admin_root_path %></p>
+<h2 style="margin-top: 0 !important">Users (<%= @total %>)</h2>
+
+<%= form_with url: admin_users_path, method: :get do |form| %>
+  <div class="row">
+    <%= form.text_field :q, value: @query, placeholder: "Search name, email or Slack ID", "aria-label": "Search users" %>
+    <%= form.submit "Search", class: "btn", name: nil %>
+    <% if @query.present? %><%= link_to "Clear", admin_users_path, class: "btn" %><% end %>
+  </div>
+<% end %>
+
+<% if @users.empty? %><p>Nobody found.</p><% end %>
+
+<% @users.each do |user| %>
+  <div class="project">
+    <h3><%= [ user.first_name, user.last_name ].compact_blank.join(" ").presence || user.name.presence || "(no name)" %><%= " (admin)" if user.admin? %></h3>
+    <p class="small">
+      <%= user.email.presence || "no email" %><%= ", Slack #{user.slack_id}" if user.slack_id.present? %><br>
+      Age <%= user.age || "unknown" %>, age check: <%= user.verification_status.presence || "unknown" %><br>
+      Hackatime: <%= user.hackatime_connected? ? "linked (trust: #{user.hackatime_trust_level.presence || "unknown"})" : "not linked" %><br>
+      <%= user.address? ? user.address_lines.join(", ") : "No address" %><br>
+      Joined <%= user.created_at.strftime("%b %-d, %Y") %>
+    </p>
+    <% if user.projects.any? %>
+      <ul class="small">
+        <% user.projects.each do |project| %>
+          <li>
+            <b><%= project.name %></b> for <%= project.plan_info.name %>: <%= project.hours %> of <%= project.hours_needed %> hours,
+            <%= project.fulfilled? ? "paid" : project.approved? ? "approved" : project.shipped? ? "waiting for review" : "not shipped" %>
+            (<%= link_to "repo", project.repo_url, rel: "noopener nofollow", target: "_blank" %>)
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="small">No projects yet.</p>
+    <% end %>
+    <% unless user == current_user %>
+      <%= button_to (user.admin? ? "Remove admin" : "Make admin"), toggle_admin_admin_user_path(user), class: "btn" %>
+    <% end %>
+  </div>
+<% end %>

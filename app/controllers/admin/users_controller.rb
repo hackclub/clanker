@@ -1,0 +1,21 @@
+# Everyone who has logged in: who they are, what they're building, and who is an admin.
+class Admin::UsersController < ApplicationController
+  before_action :require_admin!
+
+  def index
+    @query = params[:q].to_s.strip
+    @users = User.includes(:projects).order(created_at: :desc)
+    if @query.present?
+      like = "%#{User.sanitize_sql_like(@query)}%"
+      @users = @users.where("email ILIKE :q OR name ILIKE :q OR slack_id ILIKE :q", q: like)
+    end
+    @total = User.count
+  end
+
+  def toggle_admin
+    user = User.find(params[:id])
+    return redirect_to(admin_users_path, alert: "You can't remove your own admin access.") if user == current_user
+    user.update!(admin: !user.admin?)
+    redirect_to admin_users_path, notice: "#{user.display_name} is #{user.admin? ? "now" : "no longer"} an admin."
+  end
+end

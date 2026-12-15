@@ -20,6 +20,10 @@ Rails.application.routes.draw do
 
   namespace :admin do
     root "projects#index"
+    get "user", to: redirect("/admin/users")
+    resources :users, only: [ :index ] do
+      post :toggle_admin, on: :member
+    end
     resources :projects, only: [ :index ] do
       post :approve, on: :member
       post :send_back, on: :member
