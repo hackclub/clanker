@@ -35,6 +35,10 @@
       Age <%= user.age || "unknown" %> (born <%= user.birthday.presence || "unknown" %>), age check: <%= user.verification_status.presence || "unknown" %><br>
       <%= user.address_lines.join(", ").presence || "No address" %>
     </p>
+    <% if project.heard_from.present? %><p class="small">Heard about it: <%= project.heard_from %></p><% end %>
+    <% if project.nps_score %>
+      <p class="small">Would recommend: <b><%= project.nps_score %>/10</b><% if project.doing_well.present? %><br>Doing well: <%= project.doing_well %><% end %><% if project.improve.present? %><br>Improve: <%= project.improve %><% end %></p>
+    <% end %>
     <% if project.review_note.present? %><p class="small">Note: <%= project.review_note %></p><% end %>
 
     <% if project.fulfilled? %>

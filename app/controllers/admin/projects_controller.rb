@@ -51,7 +51,8 @@ class Admin::ProjectsController < ApplicationController
       csv << [ "Code URL", "Playable URL", "First Name", "Last Name", "Email", "Screenshot", "Description",
                "Address (Line 1)", "Address (Line 2)", "City", "State / Province", "Country", "ZIP / Postal Code",
                "Birthday", "Override Hours Spent", "Override Hours Spent Justification",
-               "Slack ID", "Plan", "Plan Price", "Shipped At", "Approved At", "Paid At" ]
+               "Slack ID", "Plan", "Plan Price", "Shipped At", "Approved At", "Paid At",
+               "How did you hear about this?", "NPS Score", "What are we doing well?", "How can we improve?" ]
       projects.each do |project|
         user = project.user
         csv << [ project.repo_url, project.playable_url, user.first_name, user.last_name, user.email,
@@ -59,7 +60,8 @@ class Admin::ProjectsController < ApplicationController
                  user.address_line1, user.address_line2, user.city, user.state, user.country, user.postal_code,
                  user.birthday, project.hours, justification(project),
                  user.slack_id, project.plan_info.name, project.plan_info.price,
-                 project.shipped_at&.iso8601, project.approved_at&.iso8601, project.fulfilled_at&.iso8601 ]
+                 project.shipped_at&.iso8601, project.approved_at&.iso8601, project.fulfilled_at&.iso8601,
+                 project.heard_from, project.nps_score, project.doing_well, project.improve ]
       end
     end
   end

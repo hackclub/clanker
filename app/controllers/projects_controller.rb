@@ -114,7 +114,7 @@ class ProjectsController < ApplicationController
   end
 
   def ship_project_params
-    params.expect(project: [ :description, :playable_url, :screenshot ])
+    params.expect(project: [ :description, :playable_url, :screenshot, :heard_from, :nps_score, :doing_well, :improve ])
   end
 
   # Pull the latest name, birthday and address from Hack Club Auth, so fixes made there show up here.

@@ -186,3 +186,7 @@ input[type="date"], input[type="file"] {
 .checks legend { padding: 0 6px; }
 label.check { display: block; font-weight: normal; margin: 4px 0; }
 label.check input { width: auto; display: inline; margin-right: 6px; }
+
+.scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.scale label { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; font-weight: normal; }
+.scale input { width: auto; margin: 0; }

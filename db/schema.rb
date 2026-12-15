@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -59,6 +59,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_050000) do
     t.text "review_note"
     t.bigint "reviewed_by_id"
     t.string "hackatime_projects", default: [], null: false, array: true
+    t.integer "nps_score"
+    t.text "doing_well"
+    t.text "improve"
+    t.text "heard_from"
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
   end
