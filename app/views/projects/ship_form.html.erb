@@ -25,7 +25,7 @@
   <% if @identity_stale %>
     <p class="flash">Couldn't reach Hack Club Auth just now, so this may be out of date. If it looks wrong, <%= link_to "log in again", login_path %>.</p>
   <% end %>
-  <p>
+  <p class="ph-no-capture"><%# keeps name, address and birthday out of PostHog session replays %>
     <%= [ current_user.first_name, current_user.last_name ].compact_blank.join(" ").presence || "[no name]" %><br>
     <% if current_user.address? %>
       <% current_user.address_lines.each do |line| %><%= line %><br><% end %>
@@ -60,7 +60,7 @@
     <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then reload this page.</p>
   <% end %>
 
-  <p class="hint">We'll email you at <b><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
+  <p class="hint">We'll email you at <b class="ph-no-capture"><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
 
   <div class="row">
     <%= form.submit "Ship it!", class: "btn", style: "font-weight: bold", disabled: @identity_problems.present? %>

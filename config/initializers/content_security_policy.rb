@@ -3,10 +3,13 @@
 Rails.application.configure do
   config.content_security_policy do |policy|
     policy.default_src :self
-    # PostHog: script-src for the lazy-loaded SDK bundles, connect-src for event ingestion,
+    # PostHog: script-src for the lazy-loaded SDK bundles, connect-src for event ingestion and
+    # the project config on the assets host (session replay won't start without it),
     # worker-src blob: for session replay's worker.
+    posthog_host = ENV["POSTHOG_HOST"].presence || "https://us.i.posthog.com"
+    posthog_assets_host = posthog_host.sub(".i.posthog.com", "-assets.i.posthog.com")
     policy.script_src :self, "https://plausible.io", "https://*.posthog.com"
-    policy.connect_src :self, "https://plausible.io", ENV["POSTHOG_HOST"].presence || "https://us.i.posthog.com"
+    policy.connect_src :self, "https://plausible.io", posthog_host, posthog_assets_host
     policy.worker_src :self, :blob
     policy.img_src :self, :data, :https            # screenshots are served from R2
     policy.style_src :self, :unsafe_inline         # the pages use style attributes

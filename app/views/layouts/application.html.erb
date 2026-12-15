@@ -29,6 +29,10 @@
         person_profiles: 'identified_only',
         // Report uncaught browser errors and unhandled promise rejections
         capture_exceptions: true,
+        // Session replay is switched on in PostHog's project settings. Inputs are masked by default;
+        // put class="ph-no-capture" on anything else private. Admin pages list everyone's
+        // addresses and birthdays, so they are never recorded.
+        disable_session_recording: <%= controller_path.start_with?("admin/") %>,
         // Send X-POSTHOG-DISTINCT-ID and X-POSTHOG-SESSION-ID on same-origin requests so
         // posthog-rails links backend events to the browser session
         tracing_headers: [window.location.hostname]
