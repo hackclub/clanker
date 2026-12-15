@@ -18,26 +18,6 @@
     <p class="hint">A website, a download, or a demo. Not a video, and not just the source code. Hardware: link a demo video of it working.</p>
     <%= render "screenshot_field", form: project_form, project: @project %>
 
-    <p><b>Four quick questions</b></p>
-    <%= project_form.label :heard_from do %>How did you hear about Clanker?
-      <%= project_form.text_area :heard_from, rows: 2, required: true %>
-    <% end %>
-    <fieldset class="checks">
-      <legend>On a scale from 0 to 10, how likely are you to recommend Clanker to a friend?</legend>
-      <div class="scale">
-        <span class="small">Not likely</span>
-        <% (0..10).each do |n| %>
-          <label><%= project_form.radio_button :nps_score, n, required: true %> <%= n %></label>
-        <% end %>
-        <span class="small">Very likely</span>
-      </div>
-    </fieldset>
-    <%= project_form.label :doing_well do %>What are we doing well?
-      <%= project_form.text_area :doing_well, rows: 2 %>
-    <% end %>
-    <%= project_form.label :improve do %>How can we improve?
-      <%= project_form.text_area :improve, rows: 2 %>
-    <% end %>
   <% end %>
 
   <p><b>You</b> (from your Hack Club account)</p>

@@ -39,6 +39,11 @@
     <% if project.nps_score %>
       <p class="small">Would recommend: <b><%= project.nps_score %>/10</b><% if project.doing_well.present? %><br>Doing well: <%= project.doing_well %><% end %><% if project.improve.present? %><br>Improve: <%= project.improve %><% end %></p>
     <% end %>
+    <% if user.welcome_survey.present? %>
+      <details class="small"><summary>About them (<%= user.welcome_survey.size %> answers)</summary>
+        <% user.welcome_survey.each do |key, answer| %><p><b><%= User::WELCOME_QUESTIONS[key] || key %></b><br><%= answer %></p><% end %>
+      </details>
+    <% end %>
     <% if project.review_note.present? %><p class="small">Note: <%= project.review_note %></p><% end %>
 
     <% if project.fulfilled? %>

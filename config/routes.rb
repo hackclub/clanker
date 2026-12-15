@@ -13,6 +13,8 @@ Rails.application.routes.draw do
   resources :projects, except: [ :show, :destroy ] do
     get :ship, on: :member, action: :ship_form
     post :ship, on: :member
+    get :feedback, on: :member, action: :feedback_form
+    post :feedback, on: :member
     post :sync, on: :collection
   end
 
@@ -24,6 +26,9 @@ Rails.application.routes.draw do
       post :fulfill, on: :member
     end
   end
+
+  get "survey", to: "surveys#show"
+  post "survey", to: "surveys#update"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

@@ -28,6 +28,9 @@
       <%= image_tag project.screenshot, alt: "Screenshot of #{project.name}", class: "shot" %>
     <% end %>
     <% if project.shipped? %>
+      <% unless project.feedback_given? %>
+        <p><%= link_to "Answer four quick questions about Clanker", feedback_project_path(project), class: "btn" %></p>
+      <% end %>
       <% if project.fulfilled? %>
         <p><b>Done!</b> Your <%= project.plan_info.name %> plan has been sent. Check your email.</p>
       <% elsif project.approved? %>

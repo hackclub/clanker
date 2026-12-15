@@ -28,12 +28,17 @@ class Project < ApplicationRecord
 
   # Needed before a project can ship.
   with_options on: :ship do
-    # Hack Club's standard feedback (NPS) questions, asked once per shipped project.
-    validates :heard_from, presence: true
-    validates :nps_score, inclusion: { in: 0..10, message: "needs a number from 0 to 10" }
     validates :playable_url, :description, presence: true
     validate { errors.add(:screenshot, "is required") unless screenshot.attached? }
   end
+
+  # Hack Club's standard feedback (NPS) questions, asked right after a project ships.
+  with_options on: :feedback do
+    validates :heard_from, presence: true
+    validates :nps_score, inclusion: { in: 0..10, message: "needs a number from 0 to 10" }
+  end
+
+  def feedback_given? = nps_score.present?
 
   def plan_info = Plan.find(plan)
   def hours_needed = plan_info.hours

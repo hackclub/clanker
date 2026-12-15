@@ -1,7 +1,21 @@
 class User < ApplicationRecord
   ADDRESS_FIELDS = %i[address_line1 address_line2 city state postal_code country].freeze
 
+  DEV_HCA_ID = "dev" # the made-up account /dev_login creates in development
+
   has_many :projects, dependent: :destroy
+
+  def dev? = hca_id == DEV_HCA_ID
+
+  # Optional "get to know you" questions, from Hack Club's welcome survey. Answers live in welcome_survey.
+  WELCOME_QUESTIONS = {
+    "first_program" => "Which Hack Club program did you sign up for when you joined Hack Club?",
+    "goals" => "What are your personal goals in the next 2-3 years? If everything goes perfectly, how are you a different person by then? What would you have accomplished?",
+    "technical_journey" => "What types of technical projects have you made so far, if any, and what do you see as your next step? Where are you currently at on your technical journey?",
+    "made_a_friend" => "Have you made a friend through Hack Club?",
+    "program_ideas" => "What ideas do you have for future Hack Club programs? What would you love to exist?",
+    "stuck" => "Are you currently stuck on something in Hack Club and need help? We'll look into it and try to get a staff member to help you!"
+  }.freeze
 
   encrypts :hackatime_token, :hca_token
   encrypts :birthday, *ADDRESS_FIELDS

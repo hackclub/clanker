@@ -1,0 +1,30 @@
+<% content_for :title, "Clanker: Four quick questions" %>
+<h2 style="margin-top: 0 !important">Four quick questions</h2>
+<p><b><%= @project.name %></b> is shipped. Before you go, tell us how Clanker went. It takes a minute.</p>
+
+<%= form_with model: @project, url: feedback_project_path(@project), method: :post do |form| %>
+  <%= render "errors", records: [ @project ] %>
+
+  <%= form.label :heard_from do %>How did you hear about Clanker?
+    <%= form.text_area :heard_from, rows: 2, required: true %>
+  <% end %>
+  <fieldset class="checks">
+    <legend>On a scale from 0 to 10, how likely are you to recommend Clanker to a friend?</legend>
+    <div class="scale">
+      <span class="small">Not likely</span>
+      <% (0..10).each do |n| %>
+        <label><%= form.radio_button :nps_score, n, required: true %> <%= n %></label>
+      <% end %>
+      <span class="small">Very likely</span>
+    </div>
+  </fieldset>
+  <%= form.label :doing_well do %>What are we doing well?
+    <%= form.text_area :doing_well, rows: 2 %>
+  <% end %>
+  <%= form.label :improve do %>How can we improve?
+    <%= form.text_area :improve, rows: 2 %>
+  <% end %>
+  <div class="row">
+    <%= form.submit "Send", class: "btn", style: "font-weight: bold" %>
+  </div>
+<% end %>

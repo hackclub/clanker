@@ -1,6 +1,6 @@
 class ProjectsController < ApplicationController
   before_action :require_user!
-  before_action :set_project, only: [ :edit, :update, :ship_form, :ship ]
+  before_action :set_project, only: [ :edit, :update, :ship_form, :ship, :feedback_form, :feedback ]
   before_action :refuse_if_shipped, only: [ :edit, :update, :ship_form, :ship ]
   before_action :load_hackatime, only: [ :new, :create, :edit, :update ]
 
@@ -68,11 +68,26 @@ class ProjectsController < ApplicationController
         @project.shipped_at = Time.current
         @project.save!
       end
-      redirect_to projects_path, notice: "Shipped! We'll review it and email you about your plan."
+      redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it and email you about your plan."
     else
       @identity_problems = current_user.errors.full_messages
       current_user.errors.clear
       render :ship_form, status: :unprocessable_entity
+    end
+  end
+
+  # Right after shipping: four quick questions about Clanker, answered once per project.
+  def feedback_form
+    redirect_to projects_path unless @project.shipped? && !@project.feedback_given?
+  end
+
+  def feedback
+    return redirect_to(projects_path) unless @project.shipped? && !@project.feedback_given?
+    @project.assign_attributes(params.expect(project: [ :heard_from, :nps_score, :doing_well, :improve ]))
+    if @project.save(context: :feedback)
+      redirect_to survey_path, notice: "Thanks!"
+    else
+      render :feedback_form, status: :unprocessable_entity
     end
   end
 
@@ -89,7 +104,7 @@ class ProjectsController < ApplicationController
   # Re-checks the hours with Hackatime, then explains what's missing if the project can't ship yet.
   def shippable?
     # Logins from before we stored a Hack Club Auth token have no way to fetch name, address or birthday.
-    if current_user.hca_token.blank?
+    if current_user.hca_token.blank? && !current_user.dev?
       redirect_to login_path, allow_other_host: true
       return false
     end
@@ -114,11 +129,12 @@ class ProjectsController < ApplicationController
   end
 
   def ship_project_params
-    params.expect(project: [ :description, :playable_url, :screenshot, :heard_from, :nps_score, :doing_well, :improve ])
+    params.expect(project: [ :description, :playable_url, :screenshot ])
   end
 
   # Pull the latest name, birthday and address from Hack Club Auth, so fixes made there show up here.
   def refresh_identity
+    return if current_user.dev?
     current_user.apply_identity(Providers.hack_club_identity(current_user.hca_token))
     current_user.save!
   rescue OauthClient::Error, KeyError, SocketError, SystemCallError, Timeout::Error => error

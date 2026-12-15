@@ -1,0 +1,16 @@
+<% content_for :title, "Clanker: About you" %>
+<h2 style="margin-top: 0 !important">One more thing, if you want</h2>
+<p>These are all optional. We read every answer, and they help us make Hack Club better for you.</p>
+<p><b>Please write these yourself, by hand. We want to hear from you and not from an LLM!</b></p>
+
+<%= form_with url: survey_path, method: :post, scope: :survey do |form| %>
+  <% User::WELCOME_QUESTIONS.each do |key, question| %>
+    <%= form.label key do %><%= question %>
+      <%= form.text_area key, rows: 3, value: current_user.welcome_survey[key] %>
+    <% end %>
+  <% end %>
+  <div class="row">
+    <%= form.submit "Send", class: "btn", style: "font-weight: bold" %>
+    <%= link_to "Skip", projects_path, class: "btn" %>
+  </div>
+<% end %>

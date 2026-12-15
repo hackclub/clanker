@@ -31,9 +31,18 @@ class SessionsController < ApplicationController
     redirect_to root_path, notice: "Logged out."
   end
 
-  # Development only (see routes): log in without OAuth.
+  # Development only (see routes): log in without OAuth as a made-up, verified admin who has
+  # one project with enough hours, so the whole flow can be clicked through offline.
   def dev
-    user = User.find_or_create_by!(hca_id: "dev") { |u| u.email = "dev@example.com"; u.name = "Dev User" }
+    user = User.find_or_create_by!(hca_id: User::DEV_HCA_ID) do |u|
+      u.assign_attributes(email: "dev@example.com", name: "Demo Hacker", first_name: "Demo", last_name: "Hacker",
+        birthday: 16.years.ago.to_date.iso8601, verification_status: "verified", admin: true,
+        address_line1: "15 Falls Road", city: "Shelburne", state: "VT", postal_code: "05482", country: "US")
+    end
+    if user.projects.none?
+      user.projects.create!(name: "Pocket synth", repo_url: "https://github.com/hackclub/clanker", plan: Plan.keys.first,
+        hackatime_projects: [ "pocket-synth" ], tracked_seconds: (3.2 * 3600).to_i, synced_at: Time.current)
+    end
     reset_session
     session[:user_id] = user.id
     redirect_to projects_path
