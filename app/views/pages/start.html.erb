@@ -1,50 +1,14 @@
 <% content_for :title, "Clanker: Start" %>
 <p class="small"><%= link_to "<< Back to the home page", root_path %></p>
 <h2 style="margin-top: 0 !important">Hey! I'll be super brief.</h2>
-<p>Have you done a Hack Club program before?</p>
-<div class="choices">
-  <button type="button" class="btn" id="pick-returning" aria-pressed="false">Yes, I have</button>
-  <button type="button" class="btn" id="pick-new" aria-pressed="false">Nope, I'm new</button>
-</div>
+<p><b>Give me 5 minutes to set you up.</b> First, make your Hack Club account. It's free, and it's what you'll use to log in here.</p>
+<p class="start"><%= link_to "Create your Hack Club account", login_path %></p>
+<p class="small">After that we'll help you set up Hackatime, which counts your hours. Already have an account? Same button.</p>
 
-<section id="returning">
-  <hr>
-  <p><b>Then you know what to do.</b> Create a project, link it with Hackatime, and ship!</p>
-  <p class="start"><%= link_to "Log in with Hack Club", login_path %></p>
-</section>
-
-<section id="new">
-  <hr>
-  <p><b>Give me 5 minutes to set you up.</b></p>
-  <p><b>What's Hack Club?</b> A nonprofit, and a community of teenagers who build things with technology. Programs like this one are called "You Ship, We Ship": you make something real, we send you something for it. It's free, and it's for people 18 and under.</p>
-  <p><b>What should I build?</b> A personal project: something you build because you want it to exist. Not a tutorial you followed, and not the hundredth to-do list. Small is fine if you care about it.</p>
-  <p><b>What does "ship" mean?</b> Putting it out where real people can try it, even if it isn't perfect yet.</p>
-  <p class="small">Want the long version? <a href="https://essays.hackclub.com">Read the essays.</a></p>
-  <p><b>Now the setup:</b></p>
-  <ol>
-    <li>Your project can be hardware or software.</li>
-    <li>It has to be open source, and it needs a public repo with a README.</li>
-    <li>It has to be a personal project. Nothing made for school, and no paid work.</li>
-    <li>Install <a href="https://hackatime.hackclub.com">Hackatime</a>. It takes 5 minutes to set up.</li>
-    <li><a href="https://hackatime.hackclub.com/docs/getting-started/installation">Install the extension for your editor</a> and start coding.</li>
-  </ol>
-  <p>Ready? Make your Hack Club account. It's the same button everyone uses to log in.</p>
-  <p class="start"><%= link_to "Create your Hack Club account", login_path %></p>
-</section>
-
-<script nonce="<%= content_security_policy_nonce %>">
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  // Without JavaScript both paths stay visible; with it, show one at a time.
-  $("returning").hidden = true;
-  $("new").hidden = true;
-  function pick(which) {
-    $("returning").hidden = which !== "returning";
-    $("new").hidden = which !== "new";
-    $("pick-returning").setAttribute("aria-pressed", String(which === "returning"));
-    $("pick-new").setAttribute("aria-pressed", String(which === "new"));
-  }
-  $("pick-returning").addEventListener("click", function () { pick("returning"); });
-  $("pick-new").addEventListener("click", function () { pick("new"); });
-})();
-</script>
+<hr>
+<p><b>The short version, while you're here:</b></p>
+<p><b>What's Hack Club?</b> A nonprofit, and a community of teenagers who build things with technology. Programs like this one are called "You Ship, We Ship": you make something real, we send you something for it. It's free, and it's for people 18 and under.</p>
+<p><b>What should I build?</b> A personal project: something you build because you want it to exist. Not a tutorial you followed, and not the hundredth to-do list. Small is fine if you care about it.</p>
+<p><b>What does "ship" mean?</b> Putting it out where real people can try it, even if it isn't perfect yet.</p>
+<p><b>The rules:</b> hardware or software is fine. It has to be open source, with a public repo and a README, and it has to be a personal project, so nothing for school and no paid work.</p>
+<p class="small">Want the long version? <a href="https://essays.hackclub.com" target="_blank" rel="noopener">Read the essays.</a></p>

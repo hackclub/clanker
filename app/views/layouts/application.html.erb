@@ -54,9 +54,19 @@
     <span class="name"><%= content_for(:title) || "Clanker: 3 hours = $20 of AI" %> - Web Navigator</span>
     <span class="winbtns" aria-hidden="true"><span>_</span><span>X</span></span>
   </div>
-  <div class="menubar" aria-hidden="true">
-    <span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span><span><u>G</u>o</span><span><u>B</u>ookmarks</span><span><u>H</u>elp</span>
-  </div>
+  <%# A real menu: people click these, so they go somewhere. %>
+  <nav class="menubar" aria-label="Main">
+    <a href="<%= root_path %>"><u>H</u>ome</a>
+    <a href="<%= root_path %>#plans"><u>P</u>lans</a>
+    <a href="<%= root_path %>#rules"><u>R</u>ules</a>
+    <a href="<%= root_path %>#faq"><u>F</u>AQ</a>
+    <% if current_user %>
+      <a href="<%= projects_path %>"><u>Y</u>our projects</a>
+    <% else %>
+      <a href="<%= start_path %>"><u>S</u>tart</a>
+    <% end %>
+    <a href="https://hackclub.com/slack">H<u>e</u>lp</a>
+  </nav>
   <div class="location" aria-hidden="true">
     <span>Location:</span>
     <div class="url">http://clanker.hackclub.com<%= request.path %></div>

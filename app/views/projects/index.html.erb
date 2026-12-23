@@ -8,7 +8,12 @@
 <% unless current_user.hackatime_connected? %>
   <div class="project">
     <h3>Step 1: link Hackatime</h3>
-    <p>Hackatime counts the hours you code. No Hackatime account yet? <a href="https://hackatime.hackclub.com">Set it up first</a> (5 minutes), then come back.</p>
+    <p>Hackatime counts the hours you code. New to it? It takes about 5 minutes:</p>
+    <ol>
+      <li><a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Sign in to Hackatime</a> with your Hack Club account.</li>
+      <li><a href="https://hackatime.hackclub.com/docs/getting-started/installation" target="_blank" rel="noopener">Install the plugin for your editor.</a></li>
+      <li>Come back here and press the button.</li>
+    </ol>
     <p><%= link_to "Link Hackatime", hackatime_connect_path, class: "btn" %></p>
   </div>
 <% end %>

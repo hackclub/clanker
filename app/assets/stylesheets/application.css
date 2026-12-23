@@ -50,11 +50,13 @@ body { background: var(--chrome); color: #000; font-family: var(--ui); color-sch
 .menubar {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 18px;
-  padding: 4px 10px;
+  gap: 2px 4px;
+  padding: 3px 6px;
   font-size: 14px;
   border-bottom: 1px solid var(--mid);
 }
+.menubar a, .menubar a:visited { color: #000; text-decoration: none; padding: 3px 8px; }
+.menubar a:hover, .menubar a:focus-visible { background: var(--title); color: #fff; outline: none; }
 .location { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 14px; }
 .location .url {
   flex: 1;
@@ -190,3 +192,19 @@ label.check input { width: auto; display: inline; margin-right: 6px; }
 .scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .scale label { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; font-weight: normal; }
 .scale input { width: auto; margin: 0; }
+
+.on-phone { display: none; }
+
+/* Phones: no inner scrolling window, less chrome, so the page gets the screen. */
+@media (max-width: 600px) {
+  html, body { height: auto; }
+  .window { height: auto; min-height: 100%; }
+  .page { overflow: visible; margin: 0 4px; padding: 20px 14px 28px; font-size: 20px; }
+  .location, .statusbar { display: none; }
+  .menubar { font-size: 15px; }
+  .menubar a { padding: 6px 8px; }
+  .start { font-size: 26px; }
+  .on-phone { display: block; }
+  table { font-size: 17px; }
+  th, td { padding: 5px 8px; }
+}

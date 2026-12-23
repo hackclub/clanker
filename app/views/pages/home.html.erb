@@ -2,6 +2,7 @@
 <hr>
 <p>Build <i>anything</i>. Work on it for 3 hours. Hack Club pays for a month of ChatGPT, Claude, Gemini, or Grok.</p>
 <p class="start"><%= link_to (current_user ? "Go to your projects!" : "Click here to start!"), (current_user ? projects_path : start_path) %></p>
+<p class="small on-phone">On your phone? Sign up now and build later on a computer.</p>
 <p class="small">[ <a href="#plans">Plans</a> | <a href="#rules">Rules</a> | <a href="#faq">FAQ</a> | <a href="https://hackclub.com/slack">Slack</a> ] &nbsp; Ends <%= Clanker::DEADLINE.strftime("%B %-d") %>. A Hack Club program by @cskartikey.</p>
 
 <h2 id="how">How it works</h2>
@@ -43,8 +44,12 @@
   <dd>Clanker is for high schoolers! You need to be 13 to 18 years old to take part.</dd>
   <dt>How much does it cost?</dt>
   <dd>100% free. We pay for the plan.</dd>
+  <dt>I've never built anything. Can I still do this?</dt>
+  <dd>Yes! Pick something small you'd actually use: a website, a game, a bot, a tool. Three hours is enough to make something real, and people in the <a href="https://hackclub.com/slack">Hack Club Slack</a> will help if you get stuck.</dd>
   <dt>What types of projects count?</dt>
   <dd>All kinds of technical projects, as long as it's open source!</dd>
+  <dt>What's Hackatime?</dt>
+  <dd>A free tool that counts how long you spend coding. You add a small plugin to your code editor and it keeps track. We walk you through it after you log in.</dd>
   <dt>Is this legit?</dt>
   <dd>Yup. We're <a href="https://hackclub.com">Hack Club</a>, a nonprofit that's been running programs like this for years. Past ones: <a href="https://hackclub.com/arcade/">Arcade</a>, <a href="https://highseas.hackclub.com/">High Seas</a>, <a href="https://summer.hackclub.com/">Summer of Making</a>, <a href="https://flavortown.hackclub.com/">Flavortown</a> and <a href="https://stardance.hackclub.com/">Stardance</a>. Teens build projects, we send out real prizes.</dd>
   <dt>I've got more questions...</dt>
