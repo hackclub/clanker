@@ -47,4 +47,23 @@ module Providers
       trust_level: data.dig("trust_factor", "trust_level")
     }
   end
+
+  # What Hackatime counts as AI or not really building. Same list as Taiyaki.
+  AI_CATEGORIES = [ "ai coding", "browsing", "meeting", "communicating" ].freeze
+
+  # How a submission's time splits, up to the moment it shipped: { total: seconds, ai: seconds }.
+  # Overlapping projects are counted twice here, so only the ratio is comparable to the tracked hours.
+  def self.hackatime_split(submission)
+    user = submission.user
+    # Hackatime only filters by category properly with exactly these parameters, a %20 for every
+    # space, plain commas, and an end date with a numeric UTC offset.
+    base = { total_seconds: "true", filter_by_project: submission.hackatime_projects,
+             start_date: Clanker::START_DATE.iso8601, end_date: submission.created_at.getlocal("-12:00").iso8601 }
+    total, ai = [ base, base.merge(filter_by_category: AI_CATEGORIES) ].map do |params|
+      query = params.map { |key, value| "#{key}=#{Array(value).map { |v| ERB::Util.url_encode(v) }.join(",")}" }.join("&")
+      hackatime.get("/api/v1/users/#{ERB::Util.url_encode(user.hackatime_uid)}/stats?#{query}", user.hackatime_token)
+        .fetch("total_seconds") { raise OauthClient::Error, "No total in Hackatime's answer" }.to_i
+    end
+    { total: total, ai: [ ai, total ].min }
+  end
 end

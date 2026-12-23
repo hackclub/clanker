@@ -1,0 +1,53 @@
+/* The review page: three columns on a wide screen, stacked on a narrow one. */
+.dim { color: #555; font-size: 15px; }
+.kept { white-space: pre-line; overflow-wrap: anywhere; }
+.tag { background: #ffffcc; border: 1px solid #000; padding: 1px 8px; font: bold 14px var(--ui); }
+.queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.queue .shot { width: 100%; height: 160px; object-fit: cover; }
+.filters { flex-flow: row wrap; align-items: center; max-width: none; }
+
+.review { font-size: 17px; }
+.review p, .review ul, .review ol { max-width: none; margin: 0 0 10px; }
+.review h3 { font-size: 20px; margin: 18px 0 6px; border-bottom: 1px solid var(--mid); }
+.review h3:first-child { margin-top: 0; }
+.review form { max-width: none; }
+.review fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.review textarea, .review input[type="number"] { font-size: 16px; }
+.review textarea { width: 100%; }
+.review input[type="number"] {
+  font-family: var(--mono);
+  min-height: 44px;
+  width: 140px;
+  padding: 4px 8px;
+  border: 2px solid;
+  border-color: var(--lo) var(--chrome) var(--chrome) var(--lo);
+}
+.review fieldset > .btn { align-self: flex-start; }
+.review form + details, .review form + form { margin-top: 18px; }
+.review summary { cursor: pointer; }
+.review details { margin-bottom: 12px; }
+.review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 14px; }
+.review-bar h2 { margin: 0 !important; font-size: 28px; }
+.review-bar a:last-child { margin-left: auto; }
+.review-columns { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.review-side { min-width: 0; overflow-wrap: anywhere; }
+.review-main { min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tabs [aria-selected="true"] { border-color: #000 var(--hi) var(--hi) #000; font-weight: bold; }
+.demo-frame { width: 100%; height: 70vh; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); }
+.shot.wide { max-width: 100%; margin-bottom: 10px; }
+.history, .commits { padding-left: 1.2em; }
+.history li, .commits li { margin-bottom: 10px; }
+.commits { max-height: 60vh; overflow-y: auto; }
+.readme { overflow-wrap: anywhere; }
+.readme img { max-width: 100%; height: auto; }
+.readme pre { background: #eee; padding: 10px; overflow-x: auto; font-size: 14px; }
+.readme h1 { font-size: 30px; }
+.readme h2 { font-size: 24px; }
+.readme table { font-size: 15px; display: block; overflow-x: auto; }
+#claimed { border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); background: var(--chrome); padding: 18px; max-width: 480px; font-family: var(--ui); }
+
+@media (max-width: 1100px) {
+  .review-columns { grid-template-columns: minmax(0, 1fr); }
+  .review-main { order: -1; }
+}

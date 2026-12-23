@@ -1,0 +1,67 @@
+<% content_for :title, "Clanker: Review" %>
+<p class="small">
+  <%= link_to "<< Back to your projects", projects_path %> &nbsp;|&nbsp; <%= link_to "Stats", admin_stats_path %>
+  <% if current_user.admin? %>&nbsp;|&nbsp; <%= link_to "Users", admin_users_path %><% end %>
+</p>
+<h2 style="margin-top: 0 !important">Review</h2>
+<% if @counts["waiting"].positive? %>
+  <p><%= link_to "Review the next one", next_admin_submissions_path, class: "btn", style: "font-weight: bold" %></p>
+<% end %>
+<p>
+  [
+  <% Admin::SubmissionsController::TABS.each_with_index do |(tab, (name, _)), i| %>
+    <%= " | " unless i.zero? %>
+    <% label = "#{name} (#{@counts[tab]})" %>
+    <%= tab == @tab ? tag.b(label) : link_to(label, admin_root_path(tab: tab)) %>
+  <% end %>
+  ]
+</p>
+
+<%= form_with url: admin_root_path, method: :get, class: "filters" do |form| %>
+  <%= form.hidden_field :tab, value: @tab %>
+  <%= form.text_field :q, value: @query, placeholder: "Project, person, Slack ID or #id", "aria-label": "Search" %>
+  <%= form.select :plan, options_for_select([ [ "Any plan", "" ] ] + Plan.all.map { |plan| [ plan.name, plan.key ] }, params[:plan]), {}, "aria-label": "Plan" %>
+  <%= form.select :sort, options_for_select(Admin::SubmissionsController::SORTS.map { |key, (name, _)| [ name, key ] }, @sort), {}, "aria-label": "Sort" %>
+  <label class="check"><%= form.check_box :again, { checked: params[:again] == "1", include_hidden: false }, "1" %> I sent it back before</label>
+  <%= form.submit "Show", class: "btn", name: nil %>
+<% end %>
+<% if current_user.admin? %>
+  <p class="small"><%= link_to "Download this list as CSV", admin_submissions_path(params.permit(:q, :plan, :again).merge(tab: @tab, format: :csv)) %></p>
+<% end %>
+
+<% if @submissions.empty? %><p>Nothing here.</p><% end %>
+
+<div class="queue">
+  <% @submissions.each do |submission| %>
+    <% project = submission.project %>
+    <div class="project">
+      <% allowed = submission.reviewable_by?(current_user) %>
+      <h3><%= link_to_if allowed, submission.name, admin_submission_path(submission) %></h3>
+      <% if project.screenshot.attached? %>
+        <%= image_tag screenshot_project_path(project), alt: "", class: "shot", loading: "lazy" %>
+      <% end %>
+      <p class="small">
+        by <b><%= project.user.public_name %></b>, for <%= submission.plan_info.name %><br>
+        <b><%= submission.tracked_hours %></b> of <%= submission.hours_needed %> hours. Shipped <%= ago(submission.created_at) %>.
+      </p>
+      <p class="small">
+        <% if submission.claimed_by_other?(current_user) %><b class="tag">Being reviewed by <%= submission.claimed_by.display_name %></b><% end %>
+        <% if submission.pending? && @sent_back_by_me.include?(submission.project_id) %><b class="tag">You sent this back before</b><% end %>
+        <% if submission.pending? && project.user == current_user %><b class="tag">Yours, so someone else reviews it</b><% end %>
+        <% if submission.escalated? && submission.pending? && allowed %>Second review: <%= submission.escalation_note %><% end %>
+        <% if submission.reviewed_at && !submission.pending? %>
+          <%= submission.paid? ? "Paid" : submission.approved? ? "Approved" : "Sent back" %>, reviewed by <%= submission.reviewed_by&.display_name || "someone" %> <%= ago(submission.reviewed_at) %>
+        <% end %>
+      </p>
+    </div>
+  <% end %>
+</div>
+
+<% if @found > Admin::SubmissionsController::PER_PAGE %>
+  <% pages = params.permit(:tab, :q, :plan, :sort, :again) %>
+  <p>
+    <%= link_to "<< Previous page", admin_root_path(pages.merge(page: @page - 1)) if @page > 1 %>
+    Page <%= @page %>
+    <%= link_to "Next page >>", admin_root_path(pages.merge(page: @page + 1)) if @page * Admin::SubmissionsController::PER_PAGE < @found %>
+  </p>
+<% end %>

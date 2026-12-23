@@ -1,0 +1,14 @@
+<li>
+  <% if entry.is_a?(Submission) %>
+    <b><%= number.zero? ? "Shipped" : "Shipped again" %></b> with <%= entry.tracked_hours %> hours
+    <% if entry == @submission %>(this one)<% else %>(<%= link_to "open", admin_submission_path(entry) %>)<% end %>
+  <% else %>
+    <% details = entry.details %>
+    <b><%= { "approved" => "Approved", "sent_back" => "Sent back", "rejected_for_good" => "Rejected for good", "escalated" => "Sent to second review",
+             "returned_to_queue" => "Returned to the queue", "paid" => "Paid", "note_updated" => "Changed the project notes" }[entry.action] %></b>
+    <%= "for #{details["hours"].delete_suffix(".0")} hours" if details["hours"] %>
+    by <%= entry.user&.display_name || "someone" %>
+    <% details.values_at("feedback", "analysis", "note").compact_blank.each do |text| %><br><span class="kept"><%= text %></span><% end %>
+  <% end %>
+  <br><span class="dim"><%= ago(time) %></span>
+</li>

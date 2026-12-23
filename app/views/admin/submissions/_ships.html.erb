@@ -1,0 +1,11 @@
+<% row = ->(ship) { "#{ship.program || "Unknown program"}: #{ship.hours || "?"} hours#{", approved #{ship.approved_on}" if ship.approved_on}" } %>
+<% if ships[:same_repo].any? %>
+  <p class="flash"><b>This repo was already approved elsewhere:</b><br><%= safe_join(ships[:same_repo].map(&row), tag.br) %></p>
+<% else %>
+  <p>This repo hasn't been approved by another program.</p>
+<% end %>
+<% if ships[:same_person].any? %>
+  <details><summary>Their other projects (<%= ships[:same_person].size %>)</summary>
+    <ul><% ships[:same_person].each do |ship| %><li><%= row.(ship) %><% if ship.code_url %><br><%= outside_link "https://#{ship.code_url}", ship.code_url %><% end %></li><% end %></ul>
+  </details>
+<% end %>

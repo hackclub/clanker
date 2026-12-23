@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,8 +63,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
     t.text "doing_well"
     t.text "improve"
     t.text "heard_from"
+    t.text "review_notes"
+    t.datetime "rejected_for_good_at"
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
+  end
+
+  create_table "review_events", force: :cascade do |t|
+    t.bigint "submission_id", null: false
+    t.bigint "user_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["submission_id"], name: "index_review_events_on_submission_id"
+    t.index ["user_id"], name: "index_review_events_on_user_id"
   end
 
   create_table "solid_cache_entries", force: :cascade do |t|
@@ -76,6 +88,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
     t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
     t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
+  end
+
+  create_table "submissions", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.string "repo_url"
+    t.string "playable_url"
+    t.string "plan", null: false
+    t.integer "tracked_seconds", default: 0, null: false
+    t.string "hackatime_projects", default: [], null: false, array: true
+    t.string "status", default: "pending", null: false
+    t.decimal "approved_hours", precision: 7, scale: 2
+    t.text "feedback"
+    t.text "analysis"
+    t.integer "checked_items", default: [], null: false, array: true
+    t.bigint "reviewed_by_id"
+    t.datetime "reviewed_at"
+    t.bigint "escalated_by_id"
+    t.datetime "escalated_at"
+    t.text "escalation_note"
+    t.bigint "claimed_by_id"
+    t.datetime "claimed_at"
+    t.datetime "claim_heartbeat_at"
+    t.bigint "paid_by_id"
+    t.datetime "paid_at"
+    t.text "payment_note"
+    t.text "justification"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
+    t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
+    t.index ["paid_by_id"], name: "index_submissions_on_paid_by_id"
+    t.index ["project_id"], name: "index_submissions_on_project_id"
+    t.index ["project_id"], name: "index_submissions_one_pending_per_project", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["reviewed_by_id"], name: "index_submissions_on_reviewed_by_id"
+    t.index ["status", "created_at"], name: "index_submissions_on_status_and_created_at"
   end
 
   create_table "users", force: :cascade do |t|
@@ -103,6 +152,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
     t.boolean "admin", default: false, null: false
     t.jsonb "welcome_survey", default: {}, null: false
     t.integer "session_epoch", default: 0, null: false
+    t.boolean "reviewer", default: false, null: false
+    t.text "review_notes"
     t.index ["hackatime_uid"], name: "index_users_on_hackatime_uid", unique: true, where: "((hackatime_uid IS NOT NULL) AND ((hackatime_uid)::text <> ''::text))"
     t.index ["hca_id"], name: "index_users_on_hca_id", unique: true
   end
@@ -111,4 +162,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "projects", "users"
   add_foreign_key "projects", "users", column: "reviewed_by_id"
+  add_foreign_key "review_events", "submissions"
+  add_foreign_key "review_events", "users", on_delete: :nullify
+  add_foreign_key "submissions", "projects"
+  add_foreign_key "submissions", "users", column: "claimed_by_id", on_delete: :nullify
+  add_foreign_key "submissions", "users", column: "escalated_by_id", on_delete: :nullify
+  add_foreign_key "submissions", "users", column: "paid_by_id", on_delete: :nullify
+  add_foreign_key "submissions", "users", column: "reviewed_by_id", on_delete: :nullify
 end

@@ -25,7 +25,9 @@
 <% @projects.each do |project| %>
   <div class="project">
     <h3><%= project.name %></h3>
-    <% if !project.shipped? && project.review_note.present? %>
+    <% if project.rejected_for_good? %>
+      <p class="flash"><b>Rejected:</b> <%= project.review_note %> This project can't be changed or shipped again.</p>
+    <% elsif !project.shipped? && project.review_note.present? %>
       <p class="flash"><b>Sent back by a reviewer:</b> <%= project.review_note %> Fix it, then ship again.</p>
     <% end %>
     <p class="small"><%= link_to project.repo_url, project.repo_url, rel: "noopener nofollow" %> &nbsp;|&nbsp; Going for <b><%= project.plan_info.name %></b></p>
@@ -33,6 +35,8 @@
       <%= image_tag screenshot_project_path(project), alt: "Screenshot of #{project.name}", class: "shot" %>
     <% end %>
     <% if project.shipped? %>
+      <% feedback = project.submissions.max_by(&:created_at)&.feedback if project.approved? %>
+      <% if feedback.present? %><p><b>From your reviewer:</b> <%= feedback %></p><% end %>
       <% unless project.feedback_given? %>
         <p><%= link_to "Answer four quick questions about Clanker", feedback_project_path(project), class: "btn" %></p>
       <% end %>
@@ -43,6 +47,7 @@
       <% else %>
         <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.</b> We'll review it and email you about your plan.</p>
       <% end %>
+    <% elsif project.rejected_for_good? %>
     <% elsif project.hackatime_projects.empty? %>
       <p>No Hackatime project picked yet, so no hours are being counted.</p>
       <p><%= link_to "Pick a Hackatime project", edit_project_path(project), class: "btn" %></p>
@@ -69,4 +74,4 @@
   <% end %>
 </div>
 <p class="hint">Only Hackatime time from <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> onward counts. To ship you'll also need a screenshot, a link where anyone can try it, and your name, birthday and address.</p>
-<% if current_user.admin? %><p class="small"><%= link_to "Review shipped projects (admin)", admin_root_path %></p><% end %>
+<% if current_user.can_review? %><p class="small"><%= link_to "Review shipped projects", admin_root_path %></p><% end %>

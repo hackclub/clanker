@@ -1,0 +1,45 @@
+<%= form_with url: approve_admin_submission_path(@submission), method: :post, data: { guard: true } do |form| %>
+  <fieldset <%= "disabled" unless @open %>>
+    <%= form.label :approved_hours do %>Approved hours (Hackatime tracked <%= @submission.tracked_hours %>, <%= @submission.plan_info.name %> needs <%= @submission.hours_needed %>)
+      <%= form.number_field :approved_hours, value: @form[:approved_hours], step: "0.01", min: 0 %>
+    <% end %>
+    <%= form.label :analysis do %>Your analysis (needed to approve)
+      <%= form.text_area :analysis, value: @form[:analysis], rows: 6, maxlength: 5000 %>
+    <% end %>
+    <details class="hint"><summary>What to write</summary>
+      <p>This goes in the Unified YSWS Database under your name. The numbers are added for you, so cover:</p>
+      <ul>
+        <li>What was built, and where you tried it</li>
+        <li>What evidence you looked at: README, demo, commits</li>
+        <li>Whether the commits fit the hours</li>
+        <li>Why you changed the hours, if you did</li>
+      </ul>
+    </details>
+    <%= form.label :feedback do %>Message to the maker (they see this; needed to send back)
+      <%= form.text_area :feedback, value: @form[:feedback], rows: 4, maxlength: 5000 %>
+    <% end %>
+    <label class="check"><%= form.check_box :for_good, { checked: params[:for_good] == "1", include_hidden: false }, "1" %> When sending back, reject for good: they can never change or ship this project again</label>
+    <div class="row">
+      <%# First, so pressing Enter in a field saves a draft instead of deciding. %>
+      <%= form.submit "Save draft", class: "btn", formaction: draft_admin_submission_path(@submission), name: nil %>
+      <%= form.submit "Approve", class: "btn", style: "font-weight: bold", name: nil %>
+      <%= form.submit "Send back", class: "btn", formaction: send_back_admin_submission_path(@submission), name: nil %>
+    </div>
+  </fieldset>
+<% end %>
+<% if @submission.escalated? %>
+  <% if current_user.admin? %>
+    <%= button_to "Return to the normal queue", return_to_queue_admin_submission_path(@submission), class: "btn", disabled: !@open %>
+  <% end %>
+<% else %>
+  <details <%= "open" if @form[:note] %>><summary>Not sure? Send it to second review</summary>
+    <%= form_with url: escalate_admin_submission_path(@submission), method: :post, data: { guard: true } do |form| %>
+      <fieldset <%= "disabled" unless @open %>>
+        <%= form.label :note do %>Why should an admin look at it?
+          <%= form.text_area :note, value: @form[:note], rows: 3, maxlength: 2000 %>
+        <% end %>
+        <%= form.submit "Send to second review", class: "btn", name: nil %>
+      </fieldset>
+    <% end %>
+  </details>
+<% end %>

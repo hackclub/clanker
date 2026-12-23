@@ -5,6 +5,9 @@ class User < ApplicationRecord
 
   has_many :projects, dependent: :destroy
 
+  # Reviewers can review projects. Admins can too, and also see addresses, do the final check and manage people.
+  def can_review? = admin? || reviewer?
+
   def dev? = Rails.env.development? && hca_id == DEV_HCA_ID
 
   # PostHog distinct id: the primary key, not the email or name (those change and are PII).
@@ -59,6 +62,9 @@ class User < ApplicationRecord
 
   def hackatime_connected? = hackatime_token.present?
   def hackatime_banned? = hackatime_trust_level == "red"
+  def full_name = [ first_name, last_name ].compact_blank.join(" ").presence || name.presence || "(no name)"
+  # What reviewers see. Never falls back to a full name or email.
+  def public_name = first_name.presence || slack_id.presence || "Someone"
   def display_name = first_name.presence || name.presence || email.presence || "you"
 
   def birthdate

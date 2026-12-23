@@ -8,6 +8,7 @@
   <%= csrf_meta_tags %>
   <%= csp_meta_tag %>
   <%= stylesheet_link_tag :app %>
+  <%= yield :head %>
   <% if Rails.env.production? %>
     <!-- Privacy-friendly analytics by Plausible -->
     <script async nonce="<%= content_security_policy_nonce %>" src="https://plausible.io/js/pa-kB4coPxHEN0WhhHVaGjLL.js"></script>

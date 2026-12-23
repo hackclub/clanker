@@ -1,0 +1,26 @@
+<% content_for :title, "Clanker: Review stats" %>
+<p class="small"><%= link_to "<< Review queue", admin_root_path %></p>
+<h2 style="margin-top: 0 !important">Review stats</h2>
+<div class="tablewrap"><table>
+  <tr><% @queue.each_key do |name| %><th><%= name %></th><% end %></tr>
+  <tr><% @queue.each_value do |count| %><td class="num"><%= count %></td><% end %></tr>
+</table></div>
+
+<h2>How long people wait</h2>
+<div class="tablewrap"><table>
+  <% @times.each do |name, seconds| %><tr><th><%= name %></th><td class="num"><%= seconds ? duration(seconds) : "nothing yet" %></td></tr><% end %>
+</table></div>
+
+<h2>Reviewers</h2>
+<% if @leaderboard.empty? %><p>No reviews yet.</p><% else %>
+  <div class="tablewrap"><table>
+    <tr><th>Reviewer</th><th>Today</th><th>7 days</th><th>All time</th></tr>
+    <% @leaderboard.each do |name, today, week, all| %><tr><td><%= name %></td><td class="num"><%= today %></td><td class="num"><%= week %></td><td class="num"><%= all %></td></tr><% end %>
+  </table></div>
+<% end %>
+
+<h2>Last 14 days</h2>
+<div class="tablewrap"><table>
+  <tr><th>Day (UTC)</th><th>Shipped</th><th>Reviewed</th></tr>
+  <% @days.each do |day, shipped, reviewed| %><tr><td><%= day.strftime("%a, %b %-d") %></td><td class="num"><%= shipped %></td><td class="num"><%= reviewed %></td></tr><% end %>
+</table></div>

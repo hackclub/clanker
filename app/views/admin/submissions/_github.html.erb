@@ -1,0 +1,19 @@
+<p>
+  <%= [ repo[:language], repo[:license], "#{repo[:stars]} stars", "#{repo[:forks]} forks" ].compact.join(", ") %><br>
+  Created <%= ago(repo[:created_at]) %>, last push <%= ago(repo[:pushed_at]) %>
+</p>
+<% if repo[:fork] %><p class="flash">This is a fork of another repo.</p><% end %>
+<% commits = repo[:commits] %>
+<p><b><%= commits.size %><%= "+" if commits.size == Github::COMMITS %> <%= "commit".pluralize(commits.size) %></b></p>
+<ol class="commits">
+  <% commits.each_with_index do |commit, i| %>
+    <li>
+      <%= link_to commit[:message].presence || "(no message)", commit[:url], target: "_blank", rel: "noopener" %><br>
+      <span class="dim">
+        <%= commit[:author] %>, <%= ago(commit[:at]) %>
+        <% if commit[:additions] %>, +<%= commit[:additions] %> -<%= commit[:deletions] %><% end %>
+        <% if commits[i + 1] %><br><%= duration((commit[:at] - commits[i + 1][:at]).abs) %> after the one before<% end %>
+      </span>
+    </li>
+  <% end %>
+</ol>

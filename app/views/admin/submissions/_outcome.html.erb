@@ -1,0 +1,10 @@
+<p>
+  <b><%= @submission.paid? ? "Paid" : @submission.approved? ? "Approved, waiting for an admin's final check" : "Sent back" %>.</b>
+  Reviewed by <%= @submission.reviewed_by&.display_name || "someone" %>.
+  <% if @submission.approved_hours && @submission.approved? %>Approved for <b><%= @submission.approved_hours %></b> hours.<% end %>
+</p>
+<% if @submission.feedback.present? %><p class="kept"><b>Message to the maker:</b> <%= @submission.feedback %></p><% end %>
+<% if @submission.analysis.present? %><p class="kept"><b>Analysis:</b> <%= @submission.analysis %></p><% end %>
+<% if @submission.paid? && current_user.admin? %><p><b>Justification</b></p><p class="kept"><%= @submission.full_justification %></p><% end %>
+<% newest = @ships.last %>
+<% if newest != @submission %><p><%= link_to "It was shipped again. See the newest ship.", admin_submission_path(newest) %></p><% end %>

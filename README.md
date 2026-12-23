@@ -66,16 +66,26 @@ Screenshots are stored on local disk in development and on Cloudflare R2 in prod
 
 ## Reviewing
 
-`/admin` is the review queue, for admins only (everyone else gets a 404). Make someone an admin after
-they've logged in once:
+`/admin` is the review queue, ported from [Taiyaki](https://github.com/hackclub/taiyaki) (MIT, Hack Club). Everyone
+else gets a 404. Make the first admin from the command line after they've logged in once; admins make
+other people reviewers or admins on `/admin/users`:
 
 ```sh
 bin/rails "clanker:admin[someone@example.com]"
 ```
 
-Each shipped project can be approved or sent back with a note. Sending back un-ships it, shows the note
-to its owner, and lets them fix it and ship again. Approved projects get marked as paid once the plan is
-bought. Each list downloads as a CSV with the Unified YSWS Database's column names.
+- **Reviewers** see projects, but not real names, emails, birthdays or addresses. **Admins** see everything,
+  do the final check and download the CSVs. Nobody can review their own project (except in development).
+- Every ship is a `Submission`: a snapshot of the project, with its own verdict and history.
+- Opening a project claims it, so two people don't review it at once. A claim ends 90 seconds after the page closes.
+- A reviewer **approves** (with hours and an analysis), **sends back** (the maker sees the message and can ship
+  again), **rejects for good**, or sends it to **second review**, which only admins can decide.
+- An approved project waits for an admin's **final check**: confirm the hours and the justification, buy the plan,
+  mark it as paid. The CSV has the Unified YSWS Database's column names.
+- The AI share of the hours is shown for information. It never changes the hours by itself.
+
+Commits and READMEs come from GitHub, which allows 60 requests an hour without a key. For more, plus line counts
+on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials as `gh_proxy.api_key`.
 
 ## Not built yet
 

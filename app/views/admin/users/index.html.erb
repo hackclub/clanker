@@ -1,5 +1,5 @@
 <% content_for :title, "Clanker: Users" %>
-<p class="small"><%= link_to "<< Back to your projects", projects_path %> &nbsp;|&nbsp; <%= link_to "Review projects", admin_root_path %></p>
+<p class="small"><%= link_to "<< Back to your projects", projects_path %> &nbsp;|&nbsp; <%= link_to "Review projects", admin_root_path %> &nbsp;|&nbsp; <%= link_to "Stats", admin_stats_path %></p>
 <h2 style="margin-top: 0 !important">Users (<%= @total %>)</h2>
 
 <%= form_with url: admin_users_path, method: :get do |form| %>
@@ -14,7 +14,7 @@
 
 <% @users.each do |user| %>
   <div class="project">
-    <h3><%= [ user.first_name, user.last_name ].compact_blank.join(" ").presence || user.name.presence || "(no name)" %><%= " (admin)" if user.admin? %></h3>
+    <h3><%= [ user.first_name, user.last_name ].compact_blank.join(" ").presence || user.name.presence || "(no name)" %><%= user.admin? ? " (admin)" : user.reviewer? ? " (reviewer)" : "" %></h3>
     <p class="small">
       <%= user.email.presence || "no email" %><%= ", Slack #{user.slack_id}" if user.slack_id.present? %><br>
       Age <%= user.age || "unknown" %>, age check: <%= user.verification_status.presence || "unknown" %><br>
@@ -27,7 +27,7 @@
         <% user.projects.each do |project| %>
           <li>
             <b><%= project.name %></b> for <%= project.plan_info.name %>: <%= project.hours %> of <%= project.hours_needed %> hours,
-            <%= project.fulfilled? ? "paid" : project.approved? ? "approved" : project.shipped? ? "waiting for review" : "not shipped" %>
+            <%= project.fulfilled? ? "paid" : project.rejected_for_good? ? "rejected for good" : project.approved? ? "approved" : project.shipped? ? "waiting for review" : "not shipped" %>
             (<%= link_to "repo", project.repo_url, rel: "noopener nofollow", target: "_blank" %>)
           </li>
         <% end %>
@@ -36,6 +36,9 @@
       <p class="small">No projects yet.</p>
     <% end %>
     <div class="row">
+      <% unless user.admin? %>
+        <%= button_to (user.reviewer? ? "Remove reviewer" : "Make reviewer"), toggle_reviewer_admin_user_path(user), class: "btn" %>
+      <% end %>
       <% unless user == current_user %>
         <%= button_to (user.admin? ? "Remove admin" : "Make admin"), toggle_admin_admin_user_path(user), class: "btn" %>
       <% end %>

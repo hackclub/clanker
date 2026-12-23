@@ -20,16 +20,25 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
-    root "projects#index"
+    root "submissions#index"
     get "user", to: redirect("/admin/users")
+    get "projects", to: redirect("/admin")
+    resources :submissions, only: [ :index, :show ] do
+      get :next, on: :collection
+      member do
+        %i[claim heartbeat draft approve send_back escalate return_to_queue pay].each { |action| post action }
+        delete :claim, action: :release
+        put :checklist
+        # Panels the review page loads once it's open, since they wait on other services.
+        %i[readme github hours ships].each { |panel| get panel }
+      end
+    end
+    resource :stats, only: [ :show ]
+    put "notes/:kind/:id", to: "notes#update", as: :note, constraints: { kind: /project|user/ }
     resources :users, only: [ :index ] do
       post :toggle_admin, on: :member
+      post :toggle_reviewer, on: :member
       post :log_out, on: :member
-    end
-    resources :projects, only: [ :index ] do
-      post :approve, on: :member
-      post :send_back, on: :member
-      post :fulfill, on: :member
     end
   end
 

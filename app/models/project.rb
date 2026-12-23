@@ -4,6 +4,7 @@ class Project < ApplicationRecord
   LINK = /\Ahttps?:\/\/\S+\z/i
 
   belongs_to :user
+  has_many :submissions, dependent: :destroy
   has_one_attached :screenshot
 
   # The Hackatime projects whose time counts toward this one. Their hours are added up.
@@ -11,14 +12,21 @@ class Project < ApplicationRecord
   validate :hackatime_projects_not_reused
   belongs_to :reviewed_by, class_name: "User", optional: true
 
-  # Review states, in order: waiting (shipped, nobody has looked), approved, fulfilled (plan paid for).
-  # Sending a project back un-ships it so the person can fix it and ship again.
-  scope :waiting, -> { where.not(shipped_at: nil).where(approved_at: nil) }
-  scope :approved, -> { where.not(approved_at: nil).where(fulfilled_at: nil) }
-  scope :fulfilled, -> { where.not(fulfilled_at: nil) }
-
+  # Where it is right now: shipped (waiting), approved, fulfilled (plan paid for). Each ship is also a
+  # Submission, which is what reviewers work with and what keeps these up to date. Sending a project
+  # back un-ships it so the person can fix it and ship again.
   def approved? = approved_at.present?
   def fulfilled? = fulfilled_at.present?
+  def rejected_for_good? = rejected_for_good_at.present?
+
+  # Marks it shipped and puts a snapshot of it in the review queue.
+  def ship!
+    transaction do
+      update!(shipped_at: Time.current)
+      submissions.create!(attributes.slice("name", "description", "repo_url", "playable_url", "plan", "hackatime_projects")
+        .merge(tracked_seconds: seconds))
+    end
+  end
 
   validates :name, presence: true, length: { maximum: 80 }
   validates :repo_url, presence: true, format: { with: LINK, message: "must be a link starting with http:// or https://" }

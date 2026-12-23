@@ -7,7 +7,7 @@ class ProjectsController < ApplicationController
   before_action :load_hackatime, only: [ :new, :create, :edit, :update ]
 
   def index
-    @projects = current_user.projects.with_attached_screenshot.order(created_at: :desc)
+    @projects = current_user.projects.includes(:submissions).with_attached_screenshot.order(created_at: :desc)
     sync_projects(@projects) if @projects.any? { |project| stale?(project) }
   end
 
@@ -69,8 +69,7 @@ class ProjectsController < ApplicationController
     if project_ok && user_ok
       Project.transaction do
         current_user.save!
-        @project.shipped_at = Time.current
-        @project.save!
+        @project.ship!
       end
       capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
       PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
@@ -80,6 +79,8 @@ class ProjectsController < ApplicationController
       current_user.errors.clear
       render :ship_form, status: :unprocessable_entity
     end
+  rescue ActiveRecord::RecordNotUnique # pressed twice
+    redirect_to projects_path, notice: "Already shipped."
   end
 
   # Right after shipping: four quick questions about Clanker, answered once per project.
@@ -106,6 +107,7 @@ class ProjectsController < ApplicationController
   end
 
   def refuse_if_shipped
+    return redirect_to(projects_path, alert: "That project was rejected for good, so it can't be changed or shipped.") if @project.rejected_for_good?
     redirect_to projects_path, alert: "That project is already shipped, so it can't be changed." if @project.shipped?
   end
 

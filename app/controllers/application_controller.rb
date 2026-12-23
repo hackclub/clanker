@@ -34,6 +34,10 @@ class ApplicationController < ActionController::Base
     raise ActionController::RoutingError, "Not Found" unless current_user&.admin?
   end
 
+  def require_reviewer!
+    raise ActionController::RoutingError, "Not Found" unless current_user&.can_review?
+  end
+
   def new_oauth_state
     session[:oauth_state] = SecureRandom.hex(16)
   end

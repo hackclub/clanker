@@ -1,4 +1,4 @@
-# Everyone who has logged in: who they are, what they're building, and who is an admin.
+# Everyone who has logged in: who they are, what they're building, and who can review.
 class Admin::UsersController < ApplicationController
   before_action :require_admin!
 
@@ -17,6 +17,12 @@ class Admin::UsersController < ApplicationController
     user = User.find(params[:id])
     user.increment!(:session_epoch)
     redirect_to admin_users_path, notice: "#{user.display_name} has been logged out everywhere."
+  end
+
+  def toggle_reviewer
+    user = User.find(params[:id])
+    user.update!(reviewer: !user.reviewer?)
+    redirect_to admin_users_path, notice: "#{user.display_name} is #{user.reviewer? ? "now" : "no longer"} a reviewer."
   end
 
   def toggle_admin
