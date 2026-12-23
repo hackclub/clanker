@@ -34,6 +34,10 @@ class ApplicationController < ActionController::Base
     raise ActionController::RoutingError, "Not Found" unless current_user&.admin?
   end
 
+  def submit_to_ari(project)
+    Ari.submit(project, thumbnail_url: ari_screenshot_url(project.signed_id(purpose: :ari_screenshot)))
+  end
+
   def new_oauth_state
     session[:oauth_state] = SecureRandom.hex(16)
   end
