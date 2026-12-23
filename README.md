@@ -25,11 +25,6 @@ hack_club_auth:
 hackatime:
   client_id: ...
   client_secret: ...
-# optional: sends ships to Ari for review
-ari:
-  program_id: ...
-  signing_secret: ...   # signs what we send
-  webhook_secret: ...   # signs what Ari sends back
 # production only
 r2:
   access_key_id: ...
@@ -38,7 +33,7 @@ r2:
   bucket: ...
 ```
 
-Production won't boot if any of these (except `ari`) or `DATABASE_URL` are missing, and says which. It also needs
+Production won't boot if any of these or `DATABASE_URL` are missing, and says which. It also needs
 `RAILS_MASTER_KEY` (the contents of `config/master.key`) so it can read them.
 
 | Service | Where to create the app | Redirect URI | Scopes |
@@ -81,20 +76,6 @@ bin/rails "clanker:admin[someone@example.com]"
 Each shipped project can be approved or sent back with a note. Sending back un-ships it, shows the note
 to its owner, and lets them fix it and ship again. Approved projects get marked as paid once the plan is
 bought. Each list downloads as a CSV with the Unified YSWS Database's column names.
-
-### Ari
-
-With `ari` in credentials, every ship is also sent to [Ari](https://ari.hackclub.com/docs/webhooks), and the
-decision comes back to `/webhooks/ari`. In Ari's Settings → Webhooks, set the destination URL to
-`https://<domain>/webhooks/ari` and copy the program ID and both secrets into credentials.
-
-- Approved: moves to "Approved, not paid", with the hours Ari settled on.
-- Changes, rejected or reverted: goes back to its owner with the reviewer's note, and they can ship again.
-- Requeued: goes back to "Waiting".
-- Corrections a reviewer makes to the name, description, links or Hackatime projects are copied here.
-
-You can still decide in `/admin`; that takes the project off Ari first. If a ship couldn't be sent, `/admin`
-says why and has a "Send to Ari" button. Only production sends ships, so test ships never reach reviewers.
 
 ## Not built yet
 

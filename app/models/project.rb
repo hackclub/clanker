@@ -17,12 +17,6 @@ class Project < ApplicationRecord
   scope :approved, -> { where.not(approved_at: nil).where(fulfilled_at: nil) }
   scope :fulfilled, -> { where.not(fulfilled_at: nil) }
 
-  has_many :ari_deliveries, dependent: :delete_all
-
-  # The ID Ari knows this project by.
-  def ari_external_id = "clanker-#{id}"
-  def self.find_by_ari_external_id(external_id) = find_by(id: external_id.to_s[/\Aclanker-(\d{1,18})\z/, 1])
-
   def approved? = approved_at.present?
   def fulfilled? = fulfilled_at.present?
 
@@ -51,9 +45,6 @@ class Project < ApplicationRecord
 
   def seconds = tracked_seconds.to_i
   def hours = (seconds / 3600.0).floor(1)
-  # The hours that count for the record: what Ari's reviewer settled on, or else what was tracked.
-  def credited_hours = approved_seconds ? (approved_seconds / 3600.0).floor(1) : hours
-  def approved_short? = approved_seconds.present? && approved_seconds < hours_needed * 3600
   def percent = [ (seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
   def ready? = hackatime_projects.any? && seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?

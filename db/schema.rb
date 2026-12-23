@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -42,15 +42,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000000) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
-  create_table "ari_deliveries", force: :cascade do |t|
-    t.string "delivery_id", null: false
-    t.string "event", null: false
-    t.bigint "project_id", null: false
-    t.datetime "created_at", null: false
-    t.index ["delivery_id"], name: "index_ari_deliveries_on_delivery_id", unique: true
-    t.index ["project_id"], name: "index_ari_deliveries_on_project_id"
-  end
-
   create_table "projects", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "name"
@@ -72,11 +63,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000000) do
     t.text "doing_well"
     t.text "improve"
     t.text "heard_from"
-    t.string "ari_id"
-    t.datetime "ari_sent_at"
-    t.text "ari_error"
-    t.jsonb "ari_review", default: {}, null: false
-    t.integer "approved_seconds"
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
   end
@@ -123,7 +109,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "ari_deliveries", "projects", on_delete: :cascade
   add_foreign_key "projects", "users"
   add_foreign_key "projects", "users", column: "reviewed_by_id"
 end

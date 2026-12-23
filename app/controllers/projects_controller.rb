@@ -69,12 +69,9 @@ class ProjectsController < ApplicationController
     if project_ok && user_ok
       Project.transaction do
         current_user.save!
-        # A new ship gets a new review, so nothing from an earlier one carries over.
-        @project.assign_attributes(shipped_at: Time.current, ari_id: nil, ari_sent_at: nil, ari_error: nil,
-          ari_review: {}, approved_seconds: nil)
+        @project.shipped_at = Time.current
         @project.save!
       end
-      submit_to_ari(@project)
       capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
       PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
       redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it and email you about your plan."

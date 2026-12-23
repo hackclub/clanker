@@ -19,10 +19,6 @@ Rails.application.routes.draw do
     get :screenshot, on: :member, to: "screenshots#show"
   end
 
-  # Ari, where shipped projects get reviewed
-  post "webhooks/ari", to: "webhooks/ari#create"
-  get "ari/screenshots/:token", to: "ari_screenshots#show", as: :ari_screenshot
-
   namespace :admin do
     root "projects#index"
     get "user", to: redirect("/admin/users")
@@ -34,7 +30,6 @@ Rails.application.routes.draw do
       post :approve, on: :member
       post :send_back, on: :member
       post :fulfill, on: :member
-      post :send_to_ari, on: :member
     end
   end
 

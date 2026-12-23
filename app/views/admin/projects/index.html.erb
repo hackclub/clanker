@@ -46,25 +46,6 @@
     <% end %>
     <% if project.review_note.present? %><p class="small">Note: <%= project.review_note %></p><% end %>
 
-    <% if project.ari_review.present? || project.ari_id.present? || project.ari_error.present? %>
-      <p class="small">
-        Ari: <%= project.ari_review["event"].presence&.delete_prefix("review.") || (project.ari_id.present? ? "in review" : "not sent") %><%= " (#{project.ari_id})" if project.ari_id.present? %>
-        <% if project.approved_seconds %><br>Hours approved: <b><%= project.credited_hours %></b> of <b><%= project.hours_needed %></b> needed<% end %>
-        <% if project.ari_review["audit_note"].present? %><br>Reviewer's note to us: <%= project.ari_review["audit_note"] %><% end %>
-        <% if project.ari_review["fraud"].present? %><br>Fraud check: <b><%= project.ari_review.dig("fraud", "verdict") %></b><% end %>
-      </p>
-      <% if project.approved_short? && !project.fulfilled? %>
-        <p class="flash"><b>Check before paying:</b> Ari approved fewer hours than this plan needs.</p>
-      <% end %>
-      <% if project.fulfilled? && project.ari_review["event"].present? && project.ari_review["event"] != "review.approved" %>
-        <p class="flash"><b>Ari took back its approval</b> after this was paid.</p>
-      <% end %>
-    <% end %>
-    <% if Ari.sending? && project.ari_id.blank? && !project.approved? %>
-      <p class="flash">Not on Ari<%= ": #{project.ari_error}" if project.ari_error.present? %></p>
-      <%= button_to "Send to Ari", send_to_ari_admin_project_path(project), class: "btn" %>
-    <% end %>
-
     <% if project.fulfilled? %>
       <p><b>Paid <%= project.fulfilled_at.strftime("%b %-d, %Y") %>.</b></p>
     <% elsif project.approved? %>
