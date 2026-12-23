@@ -83,7 +83,7 @@ class ReviewTest < ActionDispatch::IntegrationTest
 
   test "reviewers can't go over the tracked hours or under what the plan needs, and a refusal keeps their text" do
     as @reviewer
-    [ "4.5", "2.9", "-1", "", "NaN", "lots" ].each do |hours|
+    [ "4.5", "3.9", "-1", "", "NaN", "lots" ].each do |hours|
       post "#{path}/approve", params: verdict(approved_hours: hours)
       assert_response :unprocessable_entity, hours
       assert_includes response.body, "Works well"
@@ -94,6 +94,20 @@ class ReviewTest < ActionDispatch::IntegrationTest
     as @admin
     post "#{path}/approve", params: verdict(approved_hours: "4.5")
     assert @submission.reload.approved?
+  end
+
+  test "$20 plans need 4 hours, except for projects shipped when it was 3" do
+    assert_equal({ "claude_pro" => 4, "gemini_pro" => 4, "supergrok" => 6, "claude_max" => 20 },
+      %w[claude_pro gemini_pro supergrok claude_max].index_with { |key| Plan.find(key).hours })
+    old = ship(@maker, "Old", hours: 3)
+    submission = old.submissions.first
+    assert_not old.ready?
+    assert_raises(Submission::Refused) { submission.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok") }
+    old.update!(three_hour_deal: true)
+    assert old.ready?
+    assert_equal 20, old.hours_needed_for(Plan.find("claude_max"))
+    submission.reload.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok")
+    assert submission.approved?
   end
 
   test "sent back, shipped again as a new submission, with its history" do

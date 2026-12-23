@@ -1,6 +1,6 @@
 # Clanker
 
-A Hack Club YSWS: build anything for 3 hours, get a month of a $20 AI plan. Bigger plans cost 1 hour per $5.
+A Hack Club YSWS: build anything for 4 hours, get a month of a $20 AI plan. Every plan costs 1 hour per $5.
 
 ## Run it
 
@@ -53,7 +53,8 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 
 A project is linked to one Hackatime project. Only time logged on or after the start date counts
 (`Clanker::START_DATE` in `config/initializers/clanker.rb`, currently December 14, 2026).
-Plans and their hours live in `app/models/plan.rb`.
+Plans and their hours live in `app/models/plan.rb`. $20 plans cost 3 hours until December 23, 2026; projects
+shipped before the change still need 3 (`projects.three_hour_deal`).
 
 ## Shipping
 

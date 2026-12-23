@@ -49,7 +49,10 @@ class Project < ApplicationRecord
   def feedback_given? = nps_score.present?
 
   def plan_info = Plan.find(plan)
-  def hours_needed = plan_info.hours
+  def hours_needed = hours_needed_for(plan_info)
+
+  # $20 plans used to cost 3 hours. Projects that shipped back then keep that.
+  def hours_needed_for(plan) = three_hour_deal? && plan.price <= 20 ? 3 : plan.hours
 
   def seconds = tracked_seconds.to_i
   def hours = (seconds / 3600.0).floor(1)

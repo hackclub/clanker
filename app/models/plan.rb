@@ -1,8 +1,8 @@
-# The AI plans people can earn. A $20 plan costs 3 hours; anything pricier costs 1 hour per $5.
+# The AI plans people can earn. Every $5 costs 1 hour, so a $20 plan costs 4.
 # Prices were checked in December 2026 from third-party trackers: confirm them before launch.
 Plan = Data.define(:key, :provider, :name, :price) do
   def hours
-    price <= 20 ? 3 : (price / 5.0).ceil
+    (price / 5.0).ceil
   end
 
   def label

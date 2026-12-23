@@ -3,7 +3,7 @@ module Clanker
   # Only Hackatime time logged on or after this date counts.
   START_DATE = Date.new(2026, 12, 14)
   # Hack Club programs are for people 18 and under.
-  DEADLINE = Date.new(2026, 12, 31)       # Last day to ship.
+  DEADLINE = Date.new(2027, 1, 15)        # Last day to ship.
   MAX_AGE = 18
 end
 

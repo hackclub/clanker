@@ -48,7 +48,7 @@ class SessionsController < ApplicationController
     end
     if user.projects.none?
       user.projects.create!(name: "Pocket synth", repo_url: "https://github.com/hackclub/clanker", plan: Plan.keys.first,
-        hackatime_projects: [ "pocket-synth" ], tracked_seconds: (3.2 * 3600).to_i, synced_at: Time.current)
+        hackatime_projects: [ "pocket-synth" ], tracked_seconds: (4.2 * 3600).to_i, synced_at: Time.current)
     end
     log_in(user)
     identify_in_posthog(user)

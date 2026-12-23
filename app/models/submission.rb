@@ -41,7 +41,7 @@ class Submission < ApplicationRecord
 
   def user = project.user
   def plan_info = Plan.find(plan)
-  def hours_needed = plan_info.hours
+  def hours_needed = project.hours_needed_for(plan_info)
   def tracked_hours = BigDecimal(tracked_seconds * 10 / 3600) / 10 # rounded down, exact so it compares cleanly
   def paid? = paid_at.present?
   def unpaid? = approved? && !paid?
