@@ -48,29 +48,45 @@ module Github
     raise Error, "GitHub sent something unreadable."
   end
 
-  # The README as HTML that's safe to put on the page, or nil if there isn't one.
+  # The README as HTML that's safe to put on the page, or nil if there isn't one. We render it
+  # ourselves, because gh-proxy only passes on GitHub's JSON, never its finished HTML.
   def self.readme(url)
     path = repo_path(url) or raise Error, "That isn't a GitHub repo link."
-    Rails.cache.fetch("github/readme/#{path}", expires_in: 5.minutes, skip_nil: true) do
-      html = get("/repos/#{path}/readme", accept: "application/vnd.github.html", missing_ok: true)
-      html && clean(html, path)
+    Rails.cache.fetch("github/readme-html/#{path}", expires_in: 5.minutes, skip_nil: true) do
+      json = get("/repos/#{path}/readme", missing_ok: true)
+      json && render(JSON.parse(json), path)
     end
+  rescue JSON::ParserError, KeyError
+    raise Error, "GitHub sent something unreadable."
   end
 
-  def self.clean(html, path)
+  # file: GitHub's description of the README, with its text in base64.
+  def self.render(file, path)
+    text = file.fetch("content").unpack1("m").force_encoding("UTF-8").scrub
+    name = file.fetch("path")
+    return "<pre>#{ERB::Util.html_escape(text)}</pre>" unless name.match?(/\.(md|markdown|mdown|mkdn?)\z/i)
+    # Raw HTML is common in READMEs, so it's let through here and cleaned right after.
+    html = Commonmarker.to_html(text, options: { render: { unsafe: true, hardbreaks: false }, extension: { header_ids: nil } },
+      plugins: { syntax_highlighter: nil })
+    folder = File.dirname(name)
+    clean(html, path, folder == "." ? "" : "#{folder}/")
+  end
+
+  # Links and images in a README are relative to the folder it's in, or to the repo if they start with /.
+  def self.clean(html, path, folder = "")
     safe = Rails::HTML5::SafeListSanitizer.new.sanitize(html, tags: README_TAGS, attributes: README_ATTRIBUTES)
     page = Nokogiri::HTML5.fragment(safe)
-    page.css("img[src]").each { |img| img["src"] = absolute(img["src"], "https://raw.githubusercontent.com/#{path}/HEAD/") }
+    page.css("img[src]").each { |img| img["src"] = absolute(img["src"], "https://raw.githubusercontent.com/#{path}/HEAD/", folder) }
     page.css("a[href]").each do |link|
-      link["href"] = absolute(link["href"], "https://github.com/#{path}/blob/HEAD/")
+      link["href"] = absolute(link["href"], "https://github.com/#{path}/blob/HEAD/", folder)
       link["target"] = "_blank"
       link["rel"] = "noopener nofollow"
     end
     page.to_html
   end
 
-  def self.absolute(link, base)
-    url = URI.join(base, link.delete_prefix("/"))
+  def self.absolute(link, repo, folder)
+    url = link.start_with?("/") ? URI.join(repo, link.delete_prefix("/")) : URI.join(repo + folder, link)
     url.is_a?(URI::HTTP) ? url.to_s : "#" # "/javascript:..." gets past the sanitizer as a relative link
   rescue URI::Error
     "#"
@@ -94,9 +110,9 @@ module Github
     end.compact.to_h
   end
 
-  def self.get(path, accept: "application/vnd.github+json", missing_ok: false)
+  def self.get(path, missing_ok: false)
     uri = URI((proxy_key ? "https://gh-proxy.hackclub.com/gh" : "https://api.github.com") + path)
-    request = Net::HTTP::Get.new(uri, "Accept" => accept, "User-Agent" => "Clanker")
+    request = Net::HTTP::Get.new(uri, "Accept" => "application/vnd.github+json", "User-Agent" => "Clanker")
     request["X-API-Key"] = proxy_key if proxy_key
     response = perform(uri, request)
     return response.body.dup.force_encoding("UTF-8").scrub if response.is_a?(Net::HTTPSuccess)
@@ -116,5 +132,5 @@ module Github
 
   def self.proxy_key = Rails.application.credentials.dig(:gh_proxy, :api_key).presence
 
-  private_class_method :clean, :absolute, :commits, :line_stats, :get, :proxy_key
+  private_class_method :render, :clean, :absolute, :commits, :line_stats, :get, :proxy_key
 end

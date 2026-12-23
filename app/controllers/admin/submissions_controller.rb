@@ -54,6 +54,8 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def show
+    # Once per submission: after that the answer is saved.
+    @submission.measure_hackatime! if @submission.pending? || @submission.unpaid?
     load_page
   end
 
@@ -94,6 +96,8 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def approve
+    @submission.measure_hackatime!
+    @submission.find_duplicates!
     @submission.approve!(by: current_user, **verdict_params)
     capture_event("project_approved", event_properties.merge(hours: @submission.approved_hours.to_f))
     redirect_to admin_root_path, notice: "Approved #{@submission.name}. An admin does the final check next."
@@ -117,7 +121,11 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def pay
-    @submission.pay!(by: current_user, hours: params[:approved_hours], note: params[:note].to_s.strip, justification: params[:justification])
+    if current_user.admin? && @submission.unpaid?
+      @submission.measure_hackatime!
+      @submission.find_duplicates!
+    end
+    @submission.pay!(by: current_user, hours: params[:approved_hours], note: params[:note].to_s.strip, justification: params[:justification], **evidence_params)
     capture_event("project_fulfilled", event_properties)
     redirect_to admin_root_path(tab: "approved"), notice: "Marked #{@submission.name} as paid."
   end
@@ -140,15 +148,7 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def ships
-    render_panel { { ships: Ships.lookup(code_url: @submission.repo_url, slack_id: @submission.user.slack_id) } }
-  end
-
-  def hours
-    render_panel do
-      user = @submission.user
-      raise OauthClient::Error, "Their Hackatime isn't linked." unless user.hackatime_connected? && user.hackatime_uid.present?
-      { split: Rails.cache.fetch("hackatime/split/#{@submission.id}", expires_in: 10.minutes) { Providers.hackatime_split(@submission) } }
-    end
+    render_panel { { here: @submission.approved_here, ships: Ships.lookup(code_url: @submission.repo_url, slack_id: @submission.user.slack_id) } }
   end
 
   private
@@ -169,11 +169,12 @@ class Admin::SubmissionsController < ApplicationController
       ReviewEvent.where(submission: @ships).includes(:user).map { |event| [ event.created_at, event, nil ] }).sort_by(&:first).reverse
     # What the forms show: what was just typed if it was refused, otherwise what's saved.
     @form = {
-      approved_hours: params[:approved_hours] || (@submission.approved_hours || @submission.tracked_hours).to_s,
+      approved_hours: params[:approved_hours] || (@submission.approved_hours || @submission.counted_hours).to_s,
       feedback: params[:feedback] || @submission.feedback,
       analysis: params[:analysis] || @submission.analysis,
       note: params[:note],
-      justification: params[:justification] || @submission.full_justification
+      justification: params[:justification] || @submission.full_justification,
+      **Submission::EVIDENCE.index_with { |key| params[key] || @submission[key] }
     }
   end
 
@@ -186,8 +187,11 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def verdict_params
-    { hours: params[:approved_hours], feedback: params[:feedback].to_s.strip, analysis: params[:analysis].to_s.strip }
+    { hours: params[:approved_hours], feedback: params[:feedback].to_s.strip, analysis: params[:analysis].to_s.strip, **evidence_params }
   end
+
+  # Only what the form had, so a missing field never wipes what's saved.
+  def evidence_params = Submission::EVIDENCE.select { |key| params.key?(key) }.index_with { |key| params[key].to_s }
 
   def event_properties = { project_id: @submission.project_id, plan: @submission.plan, hours: @submission.tracked_hours.to_f }
 
@@ -199,7 +203,7 @@ class Admin::SubmissionsController < ApplicationController
 
   def render_panel
     render partial: "admin/submissions/#{action_name}", locals: yield
-  rescue Github::Error, Ships::Error, OauthClient::Error => error
+  rescue Github::Error, Ships::Error => error
     render html: helpers.tag.p(error.message, class: "dim")
   end
 
@@ -220,6 +224,7 @@ class Admin::SubmissionsController < ApplicationController
       csv << [ "Code URL", "Playable URL", "First Name", "Last Name", "Email", "Screenshot", "Description",
                "Address (Line 1)", "Address (Line 2)", "City", "State / Province", "Country", "ZIP / Postal Code",
                "Birthday", "Override Hours Spent", "Override Hours Spent Justification",
+               "Override Duplicate Justification", "Override Age Justification",
                "Slack ID", "Plan", "Plan Price", "Shipped At", "Approved At", "Paid At",
                "How did you hear about this?", "NPS Score", "What are we doing well?", "How can we improve?" ]
       submissions.each do |submission|
@@ -228,7 +233,8 @@ class Admin::SubmissionsController < ApplicationController
         csv << safe_cells([ submission.repo_url, submission.playable_url, user.first_name, user.last_name, user.email,
                  (project.screenshot.url(expires_in: 7.days) if project.screenshot.attached?), submission.description,
                  user.address_line1, user.address_line2, user.city, user.state, user.country, user.postal_code,
-                 user.birthday, (submission.approved_hours || submission.tracked_hours).to_f, (submission.full_justification if submission.approved?),
+                 user.birthday, (submission.approved_hours || submission.counted_hours).to_f, (submission.full_justification if submission.approved?),
+                 (submission.duplicate_reason if submission.approved?), (submission.age_reason if submission.approved?),
                  user.slack_id, submission.plan_info.name, submission.plan_info.price,
                  submission.created_at.iso8601, (submission.reviewed_at&.iso8601 if submission.approved?), submission.paid_at&.iso8601,
                  project.heard_from, project.nps_score, project.doing_well, project.improve ])

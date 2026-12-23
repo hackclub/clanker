@@ -1,10 +1,10 @@
 <p>
   <b><%= @submission.reviewed_by&.display_name || "Someone" %></b> approved this<%= " " if @submission.reviewed_at %><%= ago(@submission.reviewed_at) if @submission.reviewed_at %>
-  for <b><%= @submission.approved_hours %></b> hours (tracked: <%= @submission.tracked_hours %>, needed: <%= @submission.hours_needed %>).
+  for <b><%= @submission.approved_hours %></b> hours (tracked: <%= @submission.tracked_hours %>, counted: <%= @submission.counted_hours %>, needed: <%= @submission.hours_needed %>).
   Check it once more, buy <b><%= @submission.plan_info.name %></b> ($<%= @submission.plan_info.format_price %>), then mark it as paid.
 </p>
 <p class="kept"><b>Their analysis:</b> <%= @submission.analysis.presence || "none" %></p>
-<% if @submission.approved_hours.to_f < @submission.hours_needed %><p class="flash">These hours aren't enough for this plan.</p><% end %>
+<% if @submission.approved_hours.to_f < @submission.minimum_hours %><p class="flash">These hours aren't enough for this plan.</p><% end %>
 <% if @maker.hackatime_banned? %><p class="flash">Hackatime has banned this person.</p><% end %>
 <% unless @maker.address? && @maker.birthdate && @maker.verified? %><p class="flash">Their address, birthday or age check is missing.</p><% end %>
 
@@ -13,11 +13,12 @@
     <%= form.label :approved_hours do %>Final hours
       <%= form.number_field :approved_hours, value: @form[:approved_hours], step: "0.01", min: 0 %>
     <% end %>
-    <%= form.label :note do %>Note (goes in the justification)
+    <%= render "evidence", form: form %>
+    <%= form.label :note do %>Note (needed if you change the hours; goes in the justification)
       <%= form.text_area :note, value: @form[:note], rows: 2, maxlength: 2000 %>
     <% end %>
     <details <%= "open" if params[:justification] %>><summary>Justification</summary>
-      <p class="hint">Leave it alone and it's written again with your hours, note and name. If you change it, it's kept exactly as you wrote it.</p>
+      <p class="hint">Leave it alone and it's written again with everything above and your name. If you change it, it's kept exactly as you wrote it.</p>
       <%= form.text_area :justification, value: @form[:justification], rows: 14, maxlength: 20000, "aria-label": "Justification" %>
     </details>
     <%= form.submit "Mark as paid", class: "btn", style: "font-weight: bold", name: nil %>

@@ -48,22 +48,23 @@ module Providers
     }
   end
 
-  # What Hackatime counts as AI or not really building. Same list as Taiyaki.
-  AI_CATEGORIES = [ "ai coding", "browsing", "meeting", "communicating" ].freeze
+  # Seconds of "ai coding" in these Hackatime projects. nil if it can't be measured: Hackatime splits the
+  # list at commas, so it can't look up a project with a comma in its name.
+  def self.hackatime_ai_seconds(user, names, until_time: Time.current)
+    return 0 if names.empty?
+    return nil if names.any? { |name| name.include?(",") }
+    # Hackatime only filters properly with a %20 for every space, plain commas, and a numeric UTC offset.
+    query = { total_seconds: "true", filter_by_project: names, filter_by_category: "ai coding",
+              start_date: Clanker::START_DATE.iso8601, end_date: until_time.getlocal("-12:00").iso8601 }
+      .map { |key, value| "#{key}=#{Array(value).map { |v| ERB::Util.url_encode(v) }.join(",")}" }.join("&")
+    hackatime.get("/api/v1/users/my/stats?#{query}", user.hackatime_token)
+      .fetch("total_seconds") { raise OauthClient::Error, "No total in Hackatime's answer" }.to_i
+  end
 
-  # How a submission's time splits, up to the moment it shipped: { total: seconds, ai: seconds }.
-  # Overlapping projects are counted twice here, so only the ratio is comparable to the tracked hours.
-  def self.hackatime_split(submission)
-    user = submission.user
-    # Hackatime only filters by category properly with exactly these parameters, a %20 for every
-    # space, plain commas, and an end date with a numeric UTC offset.
-    base = { total_seconds: "true", filter_by_project: submission.hackatime_projects,
-             start_date: Clanker::START_DATE.iso8601, end_date: submission.created_at.getlocal("-12:00").iso8601 }
-    total, ai = [ base, base.merge(filter_by_category: AI_CATEGORIES) ].map do |params|
-      query = params.map { |key, value| "#{key}=#{Array(value).map { |v| ERB::Util.url_encode(v) }.join(",")}" }.join("&")
-      hackatime.get("/api/v1/users/#{ERB::Util.url_encode(user.hackatime_uid)}/stats?#{query}", user.hackatime_token)
-        .fetch("total_seconds") { raise OauthClient::Error, "No total in Hackatime's answer" }.to_i
-    end
-    { total: total, ai: [ ai, total ].min }
+  # The first and last day someone worked on a Hackatime project, as [ "2026-12-14", "2026-12-20" ], or nil.
+  def self.hackatime_work_dates(user, name, until_time:)
+    query = { project: name, start_date: Clanker::START_DATE.iso8601, end_date: until_time.utc.iso8601 }.to_query
+    spans = hackatime.get("/api/v1/users/my/heartbeats/spans?#{query}", user.hackatime_token)["spans"].presence or return
+    [ spans.map { |span| span["start_time"] }.min, spans.map { |span| span["end_time"] }.max ].map { |time| Time.zone.at(time).to_date.iso8601 }
   end
 end

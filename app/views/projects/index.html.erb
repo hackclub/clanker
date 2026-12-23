@@ -54,6 +54,7 @@
     <% else %>
       <div class="meter" role="img" aria-label="<%= project.percent %> percent done"><div style="width: <%= project.percent %>%"></div></div>
       <p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>.</p>
+      <% if project.ai_seconds.to_i.positive? && !project.plan_by_tracked_hours? %><p class="hint">Hackatime tracked <%= (project.seconds / 3600.0).floor(1) %> hours, and <%= (project.ai_seconds / 3600.0).floor(1) %> of them were AI coding, which counts for a third.</p><% end %>
       <div class="row">
         <% if project.ready? %>
           <%= link_to "Ship it!", ship_project_path(project), class: "btn", style: "font-weight: bold" %>

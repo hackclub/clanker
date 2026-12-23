@@ -43,9 +43,14 @@
       <h3>Hours</h3>
       <p>
         <b><%= @submission.tracked_hours %></b> tracked, <b><%= @submission.hours_needed %></b> needed for <%= @submission.plan_info.name %>.<br>
-        Hackatime: <%= safe_join(@submission.hackatime_projects.map { |name| tag.code(name) }, ", ") %>
+        <% if @submission.ai_seconds %>
+          <b><%= @submission.ai_hours %></b> of that was AI coding, which counts for a third, so <b><%= @submission.counted_hours %></b> count.<br>
+          <% if @project.plan_by_tracked_hours? && @submission.counted_hours < @submission.hours_needed && @submission.tracked_hours >= @submission.hours_needed %>Shipped before that rule, so they still get the plan.<br><% end %>
+        <% else %>
+          <b>AI coding time unknown:</b> <%= @maker.hackatime_connected? ? "Hackatime couldn't say. Reload to try again." : "their Hackatime isn't linked." %><br>
+        <% end %>
+        Hackatime: <%= safe_join(@submission.hackatime_projects.map { |name| safe_join([ tag.code(name), *(" (#{@submission.work_dates[name].uniq.join(" to ")})" if @submission.work_dates[name]) ]) }, ", ") %>
       </p>
-      <div data-panel="<%= path %>/hours"><p class="dim">Loading the AI split...</p></div>
 
       <% { "project" => @project, "user" => @maker }.each do |kind, record| %>
         <h3><label for="note_<%= kind %>">Notes on this <%= kind == "user" ? "person" : "project" %></label></h3>

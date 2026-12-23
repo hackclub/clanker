@@ -1,7 +1,0 @@
-<% if split[:total].zero? %>
-  <p class="dim">Hackatime has no breakdown for this.</p>
-<% else %>
-  <% percent = (split[:ai] * 100.0 / split[:total]).round %>
-  <div class="meter" role="img" aria-label="<%= percent %> percent AI"><div style="width: <%= percent %>%"></div></div>
-  <p><b><%= percent %>%</b> AI coding, browsing or chatting, <b><%= 100 - percent %>%</b> everything else, up to the ship.</p>
-<% end %>

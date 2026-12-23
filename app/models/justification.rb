@@ -1,7 +1,7 @@
-# The "Override Hours Spent Justification" for the Unified YSWS Database. Hack Club's payout rules want
-# the reviewer's name and comments, the Hackatime user ID, and every Hackatime project with its dates.
+# The "Override Hours Spent Justification" for the Unified YSWS Database. It replaces the separate
+# justification fields there, so it has to hold everything Hack Club's submission guidelines ask for.
 class Justification
-  REQUIRED_LINES = [ "Clanker review by", "Hackatime user ID:", "Hackatime projects:" ].freeze
+  REQUIRED_LINES = [ "Clanker review by", "Specific technical features:", "Hackatime user ID:", "Hackatime projects:" ].freeze
 
   # The required lines an edited justification lost. Each needs something after it.
   def self.missing_lines(text)
@@ -14,31 +14,58 @@ class Justification
   end
 
   def to_s
-    [ hours, review, hackatime, sign_off ].map { |lines| lines.compact.join("\n") }.join("\n\n")
+    [ hours, features, hackatime, exceptions, review, sign_off ].map { |lines| lines.compact.join("\n") }.compact_blank.join("\n\n")
   end
 
   private
 
   attr_reader :submission
 
+  def approved = submission.approved_hours || submission.counted_hours
+
   def hours
-    approved = submission.approved_hours || submission.tracked_hours
+    ai = ", including #{number(submission.ai_hours)} hours of AI coding" if submission.ai_seconds.to_i.positive?
     [ "This project was approved for #{number(approved)} hours.",
-      "Hackatime tracked #{number(submission.tracked_hours)} hours#{", changed by the reviewers" if approved != submission.tracked_hours}.",
+      "Hackatime tracked #{number(submission.tracked_hours)} hours#{ai}.",
+      change,
       ("Final check note: #{submission.payment_note}" if submission.payment_note.present?) ]
+  end
+
+  def change
+    tracked = submission.tracked_hours
+    reason = submission.hours_reason.to_s.squish.presence
+    if approved < tracked
+      ai = "AI coding time counts for at most a third." if submission.ai_seconds.to_i.positive?
+      [ "Deflation justification: Deflated from #{number(tracked)}h to #{number(approved)}h.", ai, reason ].compact.join(" ")
+    elsif reason
+      "Hours justification: #{reason}"
+    end
+  end
+
+  def features = [ "Specific technical features: #{submission.technical_features.to_s.squish}" ]
+
+  def hackatime
+    [ "Hackatime user ID: #{submission.user.hackatime_uid.presence || "not linked"}",
+      "Hackatime projects: #{submission.hackatime_projects.map { |name| "#{name} #{dates(name)}" }.join(", ").presence || "none linked"}" ]
+  end
+
+  # The first and last day they really worked on it, if Hackatime told us.
+  def dates(name)
+    worked = submission.work_dates[name]
+    return worked.map { |date| us_date(Date.iso8601(date)) }.join("-") if worked.present?
+    "#{us_date(Clanker::START_DATE)}-#{us_date(submission.created_at.to_date)} (the period counted; exact dates weren't available)"
+  end
+
+  def exceptions
+    [ ("Approved elsewhere: #{submission.approved_elsewhere}" if submission.approved_elsewhere.present?),
+      ("Duplicate justification: #{submission.duplicate_reason.squish}" if submission.duplicate_reason.present?),
+      ("Age justification: #{submission.age_reason.squish}" if submission.age_reason.present?) ]
   end
 
   def review
     who = "Clanker review by #{person(submission.reviewed_by)}"
     who += " on #{day(submission.reviewed_at)}" if submission.reviewed_at
     submission.analysis.present? ? [ "#{who}:", submission.analysis.strip ] : [ "#{who} (no comments)." ]
-  end
-
-  def hackatime
-    window = "#{Clanker::START_DATE.iso8601} to #{day(submission.created_at)}"
-    projects = submission.hackatime_projects.map { |name| "#{name} (#{window})" }
-    [ "Hackatime user ID: #{submission.user.hackatime_uid.presence || "not linked"}",
-      "Hackatime projects: #{projects.join(", ").presence || "none linked"}" ]
   end
 
   def sign_off
@@ -52,5 +79,6 @@ class Justification
   end
 
   def day(time) = time.to_date.iso8601
+  def us_date(date) = date.strftime("%-m/%-d/%Y")
   def number(value) = value.to_d.to_s("F").delete_suffix(".0")
 end

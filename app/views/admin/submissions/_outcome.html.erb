@@ -5,6 +5,7 @@
 </p>
 <% if @submission.feedback.present? %><p class="kept"><b>Message to the maker:</b> <%= @submission.feedback %></p><% end %>
 <% if @submission.analysis.present? %><p class="kept"><b>Analysis:</b> <%= @submission.analysis %></p><% end %>
+<% if @submission.technical_features.present? %><p class="kept"><b>Technical features:</b> <%= @submission.technical_features %></p><% end %>
 <% if @submission.paid? && current_user.admin? %><p><b>Justification</b></p><p class="kept"><%= @submission.full_justification %></p><% end %>
 <% newest = @ships.last %>
 <% if newest != @submission %><p><%= link_to "It was shipped again. See the newest ship.", admin_submission_path(newest) %></p><% end %>

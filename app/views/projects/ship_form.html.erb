@@ -15,7 +15,7 @@
     <%= project_form.label :playable_url do %>Link where anyone can try it
       <%= project_form.text_field :playable_url, required: true, placeholder: "https://", inputmode: "url" %>
     <% end %>
-    <p class="hint">A website, a download, or a demo. Not a video, and not just the source code. Hardware: link a demo video of it working.</p>
+    <p class="hint">A website, a download, or a demo. Not a video, not just the source code, and not on Streamlit or Render. Hardware: link a demo video of it working (YouTube, Vimeo or GitHub, not Google Drive).</p>
     <%= render "screenshot_field", form: project_form, project: @project %>
 
   <% end %>

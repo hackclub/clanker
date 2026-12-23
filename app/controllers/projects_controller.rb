@@ -17,7 +17,7 @@ class ProjectsController < ApplicationController
 
   def create
     @project = current_user.projects.new(project_params)
-    @project.apply_totals(@totals)
+    @project.apply_totals(@totals, ai: fetch_ai(@project))
     if @project.save
       capture_event("project_created", { project_id: @project.id, plan: @project.plan,
         hackatime_project_count: @project.hackatime_projects.size })
@@ -32,7 +32,7 @@ class ProjectsController < ApplicationController
 
   def update
     @project.assign_attributes(project_params)
-    @project.apply_totals(@totals)
+    @project.apply_totals(@totals, ai: fetch_ai(@project))
     if @project.save
       redirect_to projects_path, notice: "Project saved."
     else
@@ -124,7 +124,7 @@ class ProjectsController < ApplicationController
       if current_user.hackatime_banned?
         "Your Hackatime account is banned, so its hours can't be used here. Ask in Slack if you think that's a mistake."
       elsif !@project.ready? && !test_ship?
-        "Not yet: you need #{@project.hours_needed} hours and you have #{@project.hours}."
+        "Not yet: you need #{@project.hours_needed} hours and you have #{@project.hours}#{" (AI coding counts for a third)" if @project.ai_seconds.to_i.positive?}."
       end
     redirect_to projects_path, alert: problem if problem
     problem.nil?
@@ -176,10 +176,19 @@ class ProjectsController < ApplicationController
     nil
   end
 
+  # Seconds of AI coding in a project, or nil if Hackatime can't say.
+  def fetch_ai(project)
+    return nil if @hackatime_failed || !current_user.hackatime_connected?
+    Providers.hackatime_ai_seconds(current_user, project.hackatime_projects)
+  rescue OauthClient::Error => error
+    Rails.logger.warn("Hackatime AI time failed: #{error.message}")
+    nil
+  end
+
   def sync_projects(projects)
     totals = fetch_stats or return false
     projects.reject(&:shipped?).each do |project|
-      project.apply_totals(totals)
+      project.apply_totals(totals, ai: fetch_ai(project))
       project.save if project.changed?
     end
     true

@@ -9,9 +9,16 @@ class ReviewTest < ActionDispatch::IntegrationTest
     @admin = person("ada", admin: true)
     @project = ship(@maker, "Robot")
     @submission = @project.submissions.first
+    @elsewhere = elsewhere = []
+    Ships.define_singleton_method(:entries) { elsewhere }
   end
 
-  teardown { ApplicationController.define_method(:current_user, REAL_CURRENT_USER) }
+  teardown do
+    ApplicationController.define_method(:current_user, REAL_CURRENT_USER)
+    Ships.define_singleton_method(:entries, REAL_ENTRIES)
+  end
+
+  REAL_ENTRIES = Ships.method(:entries)
 
   REAL_CURRENT_USER = ApplicationController.instance_method(:current_user)
 
@@ -60,8 +67,8 @@ class ReviewTest < ActionDispatch::IntegrationTest
     assert @project.reload.fulfilled?
     text = @submission.reload.full_justification
     assert_nil @submission.justification, "unchanged text is generated again"
-    [ "approved for 3.5 hours", "Hackatime tracked 4 hours, changed", "Clanker review by Rita Test (@/URITA)", "Works well",
-      "Hackatime user ID: 42", "Hackatime projects: robot (2026-12-14 to", "Trimmed idle time", "Final check by Ada Test" ].each { |part| assert_includes text, part }
+    [ "approved for 3.5 hours", "Hackatime tracked 4 hours.", "Deflation justification: Deflated from 4h to 3.5h", "Specific technical features: Line following", "Clanker review by Rita Test (@/URITA)", "Works well",
+      "Hackatime user ID: 42", "Hackatime projects: robot 12/14/2026-", "Trimmed idle time", "Final check by Ada Test" ].each { |part| assert_includes text, part }
     get "/admin/submissions.csv?tab=paid"
     assert_includes response.body, "Works well"
 
@@ -71,12 +78,12 @@ class ReviewTest < ActionDispatch::IntegrationTest
   end
 
   test "an edited justification is kept, but needs the required lines" do
-    @submission.approve!(by: @reviewer, hours: 4, feedback: "", analysis: "Good")
+    @submission.approve!(by: @reviewer, hours: 4, feedback: "", analysis: "Good", technical_features: FEATURES)
     as @admin
     post "#{path}/pay", params: { approved_hours: "4", justification: "Trust me" }
     assert_response :unprocessable_entity
     assert_includes response.body, "Trust me"
-    edited = "Clanker review by Rita: good\nHackatime user ID: 42\nHackatime projects: robot"
+    edited = "Clanker review by Rita: good\nSpecific technical features: legs\nHackatime user ID: 42\nHackatime projects: robot"
     post "#{path}/pay", params: { approved_hours: "4", justification: edited }
     assert_equal edited, @submission.reload.full_justification
   end
@@ -93,6 +100,8 @@ class ReviewTest < ActionDispatch::IntegrationTest
     assert @submission.reload.pending?
     as @admin
     post "#{path}/approve", params: verdict(approved_hours: "4.5")
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict(approved_hours: "4.5", hours_reason: "Soldering on video")
     assert @submission.reload.approved?
   end
 
@@ -102,11 +111,11 @@ class ReviewTest < ActionDispatch::IntegrationTest
     old = ship(@maker, "Old", hours: 3)
     submission = old.submissions.first
     assert_not old.ready?
-    assert_raises(Submission::Refused) { submission.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok") }
+    assert_raises(Submission::Refused) { submission.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok", technical_features: FEATURES) }
     old.update!(three_hour_deal: true)
     assert old.ready?
     assert_equal 20, old.hours_needed_for(Plan.find("claude_max"))
-    submission.reload.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok")
+    submission.reload.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok", technical_features: FEATURES)
     assert submission.approved?
   end
 
@@ -276,22 +285,133 @@ class ReviewTest < ActionDispatch::IntegrationTest
     get "#{path}/github"
     assert_response :success
     assert_includes response.body, "isn&#39;t a GitHub repo"
-    get "#{path}/hours"
-    assert_includes response.body, "isn&#39;t linked"
   end
 
-  test "asks Hackatime for the AI split in the form it understands" do
+  test "AI coding counts for a third, for the maker and the reviewer" do
+    project = ship(@maker, "Bot", hours: 5, ai: 3)
+    assert_equal [ 3.0, 75, false ], [ project.hours, project.percent, project.ready? ]
+    bot = project.submissions.first
+    assert_equal [ 5, 3, 3 ], [ bot.tracked_hours, bot.ai_hours, bot.counted_hours ]
+    [ 5, 4, 3 ].each { |hours| assert_raises(Submission::Refused) { Submission.find(bot.id).approve!(by: @reviewer, hours: hours, feedback: "", analysis: "ok", technical_features: FEATURES) } }
+
+    # Shipped before the rule: they get the plan, but only the counted hours are reported.
+    project.update!(plan_by_tracked_hours: true)
+    assert project.ready?
+    bot = Submission.find(bot.id)
+    assert_raises(Submission::Refused) { bot.approve!(by: @reviewer, hours: 5, feedback: "", analysis: "ok", technical_features: FEATURES) }
+    bot.approve!(by: @reviewer, hours: 3, feedback: "", analysis: "ok", technical_features: FEATURES)
+    assert_includes bot.full_justification, "Hackatime tracked 5 hours, including 3 hours of AI coding."
+    assert_includes bot.full_justification, "Deflated from 5h to 3h. AI coding time counts for at most a third."
+  end
+
+  test "approving needs features, and unknown AI time needs an admin" do
+    as @reviewer
+    [ "", "React" ].each { |features| post "#{path}/approve", params: verdict(technical_features: features); assert_response :unprocessable_entity }
+    @submission.update!(ai_seconds: nil)
+    post "#{path}/approve", params: verdict
+    assert_response :unprocessable_entity
+    assert_includes response.body, "AI coding time unknown"
+    as @admin
+    post "#{path}/approve", params: verdict
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict(hours_reason: "Commits show hand-written code")
+    assert @submission.reload.approved?
+  end
+
+  test "a repo approved before, here or elsewhere, needs an explanation" do
+    @elsewhere << Ships::Entry.new("Arcade", "example.com/robot", "UX", 7, "2026-01-01")
+    as @reviewer
+    get "#{path}/ships"
+    assert_includes response.body, "Arcade"
+    post "#{path}/approve", params: verdict
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict(duplicate_reason: "New arm, 4 new hours")
+    text = @submission.reload.full_justification
+    [ "Approved elsewhere: Arcade: 7 hours", "Duplicate justification: New arm" ].each { |part| assert_includes text, part }
+
+    copy = ship(@other, "Copy").submissions.first
+    copy.update!(repo_url: "https://example.com/Robot/")
+    copy.find_duplicates!
+    assert_includes copy.approved_elsewhere, "Clanker project ##{@project.id}: 4.0 hours"
+  end
+
+  test "someone who turned 19 needs an explanation" do
+    @maker.update!(birthday: 19.years.ago.to_date.iso8601)
+    as @reviewer
+    get path
+    assert_select "textarea[name=age_reason]"
+    post "#{path}/approve", params: verdict
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict(age_reason: "Turned 19 after shipping")
+    assert_includes @submission.reload.full_justification, "Age justification: Turned 19 after shipping"
+  end
+
+  test "the final check fills in what an older approval is missing" do
+    @submission.update!(status: "approved", approved_hours: 4, analysis: "ok", reviewed_by: @reviewer, reviewed_at: Time.current)
+    as @admin
+    post "#{path}/pay", params: { approved_hours: "4" }
+    assert_response :unprocessable_entity
+    post "#{path}/pay", params: { approved_hours: "4", technical_features: FEATURES }
+    assert @submission.reload.paid?
+    get "/admin/submissions.csv?tab=paid"
+    assert_includes response.body, "Specific technical features: Line following"
+  end
+
+  test "asks Hackatime for AI time and work dates, once" do
     asked = []
     client = Object.new
-    client.define_singleton_method(:get) { |path, _token| asked << path; { "total_seconds" => path.include?("category") ? 900 : 3600 } }
+    client.define_singleton_method(:get) do |path, _token|
+      asked << path
+      path.include?("spans") ? { "spans" => [ { "start_time" => 1_797_422_400.5, "end_time" => 1_797_430_000.0 }, { "start_time" => 1_797_600_000, "end_time" => 1_797_681_600 } ] } : { "total_seconds" => 900 }
+    end
     real = Providers.method(:hackatime)
     Providers.define_singleton_method(:hackatime) { client }
-    @submission.update!(hackatime_projects: [ "my robot", "api" ], created_at: Time.utc(2026, 12, 20, 6))
-    assert_equal({ total: 3600, ai: 900 }, Providers.hackatime_split(@submission))
-    assert_includes asked.first, "/users/42/stats?total_seconds=true&filter_by_project=my%20robot,api&start_date=2026-12-14&end_date=2026-12-19T18%3A00%3A00-12%3A00"
-    assert_includes asked.last, "filter_by_category=ai%20coding,browsing,meeting,communicating"
+    @maker.update!(hackatime_token: "t")
+    @submission.update!(ai_seconds: nil, hackatime_projects: [ "my robot", "api" ], created_at: Time.utc(2026, 12, 20, 6))
+    as @reviewer
+    2.times { get path; assert_response :success }
+    assert_equal 3, asked.size
+    assert_equal "/api/v1/users/my/stats?total_seconds=true&filter_by_project=my%20robot,api&filter_by_category=ai%20coding&start_date=2026-12-14&end_date=2026-12-19T18%3A00%3A00-12%3A00", asked.first
+    assert_includes asked.last, "/users/my/heartbeats/spans?end_date=2026-12-20T06%3A00%3A00Z&project=api"
+    assert_equal 900, @submission.reload.ai_seconds
+    assert_equal [ "2026-12-16", "2026-12-19" ], @submission.work_dates["api"]
+    assert_includes @submission.full_justification, "my robot 12/16/2026-12/19/2026, api 12/16/2026-12/19/2026"
+    assert_nil Providers.hackatime_ai_seconds(@maker, [ "a,b" ]), "can't be looked up"
   ensure
     Providers.define_singleton_method(:hackatime, real) if real
+  end
+
+  test "demo links on blocked hosts can't ship" do
+    { "https://x.streamlit.app" => true, "https://x.onrender.com/a" => true, "https://notonrender.com" => false, "https://x.vercel.app" => false }.each do |url, blocked|
+      @project.playable_url = url
+      @project.valid?(:ship)
+      assert_equal blocked, @project.errors[:playable_url].any?, url
+    end
+  end
+
+  test "READMEs are rendered from GitHub's JSON" do
+    readme = <<~MD
+      # Tiny dev
+
+      **bold** <img width="5" src="pic.png" onerror="x()"> <script>alert(1)</script>
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+
+      ```js
+      let x = "<b>";
+      ```
+
+      [guide](guide.md) [root](/LICENSE) [bad](javascript:alert(1)) héllo
+    MD
+    html = Github.send(:render, { "path" => "docs/README.md", "content" => [ readme ].pack("m") }, "a/b")
+    [ "Tiny dev</h1>", "<strong>bold</strong>", "<td>1</td>", "let x = \"&lt;b&gt;\";", "héllo", "https://raw.githubusercontent.com/a/b/HEAD/docs/pic.png",
+      "https://github.com/a/b/blob/HEAD/docs/guide.md", "https://github.com/a/b/blob/HEAD/LICENSE" ].each { |part| assert_includes html, part }
+    [ "<script", "onerror", "javascript:", "style=" ].each { |bad| assert_not_includes html, bad }
+
+    plain = Github.send(:render, { "path" => "README.txt", "content" => [ "<b>hi" ].pack("m") }, "a/b")
+    assert_equal "<pre>&lt;b&gt;hi</pre>", plain
   end
 
   test "READMEs are cleaned" do
@@ -312,17 +432,19 @@ class ReviewTest < ActionDispatch::IntegrationTest
     end
   end
 
+  FEATURES = "Line following with PID, Bluetooth remote".freeze
+
   private
 
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
 
-  def ship(user, name, plan: "claude_pro", hours: 4)
+  def ship(user, name, plan: "claude_pro", hours: 4, ai: 0)
     user.projects.create!(name: name, description: "A #{name}", repo_url: "https://example.com/#{name}", playable_url: "https://example.com/play",
-      plan: plan, hackatime_projects: [ name.downcase ], tracked_seconds: hours * 3600).tap(&:ship!)
+      plan: plan, hackatime_projects: [ name.downcase ], tracked_seconds: hours * 3600, ai_seconds: ai * 3600).tap(&:ship!)
   end
 
   def path = "/admin/submissions/#{@submission.id}"
-  def verdict(**changes) = { approved_hours: "4", analysis: "Works well", feedback: "Nice robot", **changes }
+  def verdict(**changes) = { approved_hours: "4", technical_features: FEATURES, analysis: "Works well", feedback: "Nice robot", **changes }
 
   def as(user)
     id = user&.id

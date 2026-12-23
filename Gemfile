@@ -48,3 +48,5 @@ gem "solid_cache"
 gem "opentelemetry-sdk", ">= 1.14"
 gem "opentelemetry-logs-sdk", ">= 0.8.1"
 gem "opentelemetry-exporter-otlp-logs", ">= 0.7.1"
+
+gem "commonmarker", "~> 2.0"

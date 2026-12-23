@@ -1,18 +1,20 @@
 <%= form_with url: approve_admin_submission_path(@submission), method: :post, data: { guard: true } do |form| %>
   <fieldset <%= "disabled" unless @open %>>
-    <%= form.label :approved_hours do %>Approved hours (Hackatime tracked <%= @submission.tracked_hours %>, <%= @submission.plan_info.name %> needs <%= @submission.hours_needed %>)
+    <%= form.label :approved_hours do %>Approved hours (<%= @submission.tracked_hours %> tracked, <%= @submission.counted_hours %> count, <%= @submission.plan_info.name %> needs <%= @submission.hours_needed %>)
       <%= form.number_field :approved_hours, value: @form[:approved_hours], step: "0.01", min: 0 %>
     <% end %>
+    <%= render "evidence", form: form %>
     <%= form.label :analysis do %>Your analysis (needed to approve)
       <%= form.text_area :analysis, value: @form[:analysis], rows: 6, maxlength: 5000 %>
     <% end %>
     <details class="hint"><summary>What to write</summary>
-      <p>This goes in the Unified YSWS Database under your name. The numbers are added for you, so cover:</p>
+      <p>This goes in the Unified YSWS Database under your name. Someone else has to be able to check it, so stick to facts and links. The numbers are added for you, so cover:</p>
       <ul>
         <li>What was built, and where you tried it</li>
         <li>What evidence you looked at: README, demo, commits</li>
         <li>Whether the commits fit the hours</li>
-        <li>Why you changed the hours, if you did</li>
+        <li>Anything suspicious, and why you still trust it</li>
+        <li>Their experience, with links, if it explains the hours</li>
       </ul>
     </details>
     <%= form.label :feedback do %>Message to the maker (they see this; needed to send back)

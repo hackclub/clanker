@@ -56,6 +56,10 @@ A project is linked to one Hackatime project. Only time logged on or after the s
 Plans and their hours live in `app/models/plan.rb`. $20 plans cost 3 hours until December 23, 2026; projects
 shipped before the change still need 3 (`projects.three_hour_deal`).
 
+Time Hackatime files under "ai coding" counts for a third (`Clanker.counted_seconds`), because Hack Club allows no more.
+Projects shipped before this rule get their plan by tracked hours (`projects.plan_by_tracked_hours`), but the hours
+reported for them are still the counted ones.
+
 ## Shipping
 
 To ship, a project needs its hours, a description, a link where anyone can try it and a screenshot. The
@@ -83,7 +87,9 @@ bin/rails "clanker:admin[someone@example.com]"
   again), **rejects for good**, or sends it to **second review**, which only admins can decide.
 - An approved project waits for an admin's **final check**: confirm the hours and the justification, buy the plan,
   mark it as paid. The CSV has the Unified YSWS Database's column names.
-- The AI share of the hours is shown for information. It never changes the hours by itself.
+- Hack Club's submission guidelines are enforced on approval: specific technical features, a reason whenever the hours
+  aren't exactly the counted ones, and a reason if the repo was approved before or the maker is over 18 by now.
+  They all end up in the justification, with the days Hackatime saw work on each project.
 
 Commits and READMEs come from GitHub, which allows 60 requests an hour without a key. For more, plus line counts
 on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials as `gh_proxy.api_key`.

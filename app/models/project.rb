@@ -19,11 +19,15 @@ class Project < ApplicationRecord
   def fulfilled? = fulfilled_at.present?
   def rejected_for_good? = rejected_for_good_at.present?
 
+  # Hosts the submission guidelines don't allow: they fall asleep, or aren't something you can just try.
+  BLOCKED_HOSTS = { "streamlit.app" => "Streamlit", "onrender.com" => "Render", "colab.research.google.com" => "Colab notebook",
+    "scratch.mit.edu" => "Scratch", "drive.google.com" => "Google Drive" }.freeze
+
   # Marks it shipped and puts a snapshot of it in the review queue.
   def ship!
     transaction do
       update!(shipped_at: Time.current)
-      submissions.create!(attributes.slice("name", "description", "repo_url", "playable_url", "plan", "hackatime_projects")
+      submissions.create!(attributes.slice("name", "description", "repo_url", "playable_url", "plan", "hackatime_projects", "ai_seconds")
         .merge(tracked_seconds: seconds))
     end
   end
@@ -38,6 +42,7 @@ class Project < ApplicationRecord
   with_options on: :ship do
     validates :playable_url, :description, presence: true
     validate { errors.add(:screenshot, "is required") unless screenshot.attached? }
+    validate :playable_host_allowed
   end
 
   # Hack Club's standard feedback (NPS) questions, asked right after a project ships.
@@ -55,14 +60,19 @@ class Project < ApplicationRecord
   def hours_needed_for(plan) = three_hour_deal? && plan.price <= 20 ? 3 : plan.hours
 
   def seconds = tracked_seconds.to_i
-  def hours = (seconds / 3600.0).floor(1)
-  def percent = [ (seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
-  def ready? = hackatime_projects.any? && seconds >= hours_needed * 3600
+  def counted_seconds = Clanker.counted_seconds(seconds, [ ai_seconds.to_i, seconds ].min)
+  # What the plan is judged by. Projects shipped before AI coding counted for a third keep all their hours.
+  def plan_seconds = plan_by_tracked_hours? ? seconds : counted_seconds
+  def hours = (plan_seconds / 3600.0).floor(1)
+  def percent = [ (plan_seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
+  def ready? = hackatime_projects.any? && plan_seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?
 
   # totals: { "hackatime project name" => seconds logged since the program started }
-  def apply_totals(totals)
+  # ai: how many of those seconds were AI coding, or nil if we couldn't find out (reviewing asks again)
+  def apply_totals(totals, ai: nil)
     return if hackatime_projects.empty?
+    self.ai_seconds = ai
     self.tracked_seconds = hackatime_projects.sum { |name| totals.fetch(name, 0) }
     self.synced_at = Time.current
   end
@@ -74,6 +84,14 @@ class Project < ApplicationRecord
     return if user.nil? || hackatime_projects.empty?
     taken = user.projects.where.not(id: id).pluck(:hackatime_projects).flatten & hackatime_projects
     errors.add(:base, "#{taken.to_sentence} already #{taken.one? ? "counts" : "count"} toward another of your projects") if taken.any?
+  end
+
+  def playable_host_allowed
+    host = URI.parse(playable_url.to_s).host.to_s.downcase
+    name = BLOCKED_HOSTS.find { |blocked, _| host == blocked || host.end_with?(".#{blocked}") }&.last
+    errors.add(:playable_url, "can't be a #{name} link. Hack Club doesn't accept those, so put it somewhere else, like Vercel, Railway or Nest") if name
+  rescue URI::InvalidURIError
+    errors.add(:playable_url, "isn't a link we can read")
   end
 
   def screenshot_is_a_still_image

@@ -1,0 +1,16 @@
+<%# What Hack Club's guidelines need besides the hours. Shared by the verdict and the final check. %>
+<%= form.label :technical_features do %>Specific technical features (needed to approve)
+  <%= form.text_area :technical_features, value: @form[:technical_features], rows: 3, maxlength: 2000, placeholder: "OAuth login, full REST API, self-hosted Postgres" %>
+<% end %>
+<p class="hint">Real features, in your own words. Not languages ("React") and not opinions ("fun game").</p>
+<%= form.label :hours_reason do %>Why the hours are different (needed unless it's exactly <%= @submission.counted_hours %>)
+  <%= form.text_area :hours_reason, value: @form[:hours_reason], rows: 2, maxlength: 2000, placeholder: "Only 3 commits with code changes, too few for 7 hours" %>
+<% end %>
+<%= form.label :duplicate_reason do %>If this repo was approved before: why this is new work
+  <%= form.text_area :duplicate_reason, value: @form[:duplicate_reason], rows: 2, maxlength: 2000, placeholder: "Approved for 10 hours by another program. This is multiplayer and 3 new levels, 4 new hours" %>
+<% end %>
+<% if @submission.over_age? %>
+  <%= form.label :age_reason do %>They're over <%= Clanker::MAX_AGE %> now: why it still counts
+    <%= form.text_area :age_reason, value: @form[:age_reason], rows: 2, maxlength: 2000, placeholder: "Turned 19 between shipping and review" %>
+  <% end %>
+<% end %>

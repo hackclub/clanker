@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -66,6 +66,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
     t.text "review_notes"
     t.datetime "rejected_for_good_at"
     t.boolean "three_hour_deal", default: false, null: false
+    t.integer "ai_seconds"
+    t.boolean "plan_by_tracked_hours", default: false, null: false
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
   end
@@ -119,6 +121,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
     t.text "justification"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "ai_seconds"
+    t.jsonb "work_dates", default: {}, null: false
+    t.text "technical_features"
+    t.text "hours_reason"
+    t.text "duplicate_reason"
+    t.text "age_reason"
+    t.text "approved_elsewhere"
     t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
     t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
     t.index ["paid_by_id"], name: "index_submissions_on_paid_by_id"

@@ -5,6 +5,9 @@ module Clanker
   # Hack Club programs are for people 18 and under.
   DEADLINE = Date.new(2027, 1, 15)        # Last day to ship.
   MAX_AGE = 18
+
+  # Hack Club's rule: time Hackatime calls "ai coding" counts for at most a third.
+  def self.counted_seconds(total, ai) = total - ai + ai / 3
 end
 
 # Production refuses to boot with anything missing, so a half-configured deploy fails at

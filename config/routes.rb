@@ -30,7 +30,7 @@ Rails.application.routes.draw do
         delete :claim, action: :release
         put :checklist
         # Panels the review page loads once it's open, since they wait on other services.
-        %i[readme github hours ships].each { |panel| get panel }
+        %i[readme github ships].each { |panel| get panel }
       end
     end
     resource :stats, only: [ :show ]

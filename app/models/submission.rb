@@ -18,8 +18,17 @@ class Submission < ApplicationRecord
     "Code is original (not a tutorial clone or plagiarism)",
     "Commits show progress that matches the claimed hours",
     "Hours are proportional to the project's scope",
-    "Screenshot shows the actual project"
+    "Screenshot shows the actual project",
+    # Saved by position, so only ever add to the end.
+    "Personal project: not schoolwork, paid work, or made for another hackathon",
+    "Allowed kind of project: not Scratch or block coding, a notebook, or competitive programming answers",
+    "Demo loads within 30 seconds, and isn't on Streamlit or Render",
+    "Art, 3D models and sound are at most 30% of the approved hours",
+    "Hardware only: parts list, schematic and PCB files or wiring diagram, editable CAD files (not only STL), firmware"
   ].freeze
+
+  # What the guidelines want written down besides the hours.
+  EVIDENCE = %i[technical_features hours_reason duplicate_reason age_reason].freeze
 
   belongs_to :project
   belongs_to :reviewed_by, class_name: "User", optional: true
@@ -42,7 +51,14 @@ class Submission < ApplicationRecord
   def user = project.user
   def plan_info = Plan.find(plan)
   def hours_needed = project.hours_needed_for(plan_info)
-  def tracked_hours = BigDecimal(tracked_seconds * 10 / 3600) / 10 # rounded down, exact so it compares cleanly
+  def tracked_hours = exact_hours(tracked_seconds)
+  # The most that can normally be approved: AI coding counts for a third.
+  def counted_hours = exact_hours(Clanker.counted_seconds(tracked_seconds, [ ai_seconds.to_i, tracked_seconds ].min))
+  def ai_hours = exact_hours([ ai_seconds.to_i, tracked_seconds ].min)
+  # The least a reviewer can approve. Projects shipped before the AI rule get their plan even if the
+  # hours we may report for them are now lower than it needs.
+  def minimum_hours = project.plan_by_tracked_hours? ? [ hours_needed, counted_hours ].min : hours_needed
+  def over_age? = user.age.to_i > Clanker::MAX_AGE
   def paid? = paid_at.present?
   def unpaid? = approved? && !paid?
   def escalated? = escalated_at.present?
@@ -80,26 +96,61 @@ class Submission < ApplicationRecord
     Submission.where(id: id, claimed_by_id: person.id).update_all(NO_CLAIM)
   end
 
+  # --- Evidence from other services, kept so the justification doesn't change later ---
+
+  # AI time and the days they worked. False if Hackatime couldn't tell us everything.
+  def measure_hackatime!
+    return true if ai_seconds && work_dates.present?
+    return false unless user.hackatime_connected?
+    update!(ai_seconds: Providers.hackatime_ai_seconds(user, hackatime_projects, until_time: created_at)) if ai_seconds.nil?
+    if work_dates.blank?
+      update!(work_dates: hackatime_projects.index_with { |name| Providers.hackatime_work_dates(user, name, until_time: created_at) }.compact)
+    end
+    ai_seconds.present?
+  rescue OauthClient::Error => error
+    Rails.logger.warn("Hackatime evidence failed: #{error.message}")
+    false
+  end
+
+  # The same repo, already approved for another project here.
+  def approved_here
+    repo = Ships.normalize(repo_url)
+    Submission.approved.where.not(project_id: project_id).pluck(:project_id, :repo_url, :approved_hours)
+      .filter_map { |id, url, hours| "Clanker project ##{id}: #{hours&.to_s("F")} hours" if repo && Ships.normalize(url) == repo }
+  end
+
+  # Looks for this repo in every program. If Ships is down, an earlier answer is kept.
+  def find_duplicates!
+    elsewhere = Ships.lookup(code_url: repo_url, slack_id: nil)[:same_repo].map { |ship| "#{ship.program || "Unknown program"}: #{ship.hours || "?"} hours" }
+    update!(approved_elsewhere: (approved_here + elsewhere).join(", "))
+  rescue Ships::Error
+    update!(approved_elsewhere: approved_here.join(", ")) if approved_elsewhere.blank?
+  end
+
   # --- Decisions ---
 
-  def save_draft!(by:, hours:, feedback:, analysis:)
+  # evidence: any of EVIDENCE. What's left out stays as it was.
+  def save_draft!(by:, hours:, feedback:, analysis:, **evidence)
     decide(by) do
       refuse "This has already been reviewed." unless pending?
-      update!(approved_hours: parse_hours(hours, blank_ok: true), feedback: feedback.presence, analysis: analysis.presence)
+      update!(approved_hours: parse_hours(hours, blank_ok: true), feedback: feedback.presence, analysis: analysis.presence, **clean(evidence))
     end
   end
 
-  def approve!(by:, hours:, feedback:, analysis:)
+  def approve!(by:, hours:, feedback:, analysis:, **evidence)
     decide(by) do
       refuse "This has already been reviewed." unless pending?
       hours = parse_hours(hours)
       refuse "Write your analysis first: Hack Club needs the reviewer's comments on every approved project." if analysis.blank?
       unless by.admin?
-        refuse "You can't approve more than the #{tracked_hours} hours Hackatime tracked. Send it to second review if it needs more." if hours > tracked_hours
-        refuse "#{plan_info.name} needs #{hours_needed} hours, so #{hours} isn't enough. Send it back, or send it to second review." if hours < hours_needed
+        refuse "Hackatime couldn't tell us how much of this was AI coding. Reload the page to try again, or send it to second review." if ai_seconds.nil?
+        refuse "You can't approve more than #{counted_hours} hours (#{tracked_hours} tracked, with AI coding counted as a third). Send it to second review if it needs more." if hours > counted_hours
+        refuse "#{plan_info.name} needs #{minimum_hours.to_d.to_s("F").delete_suffix(".0")} hours, so #{hours.to_s("F")} isn't enough. Send it back, or send it to second review." if hours < minimum_hours
       end
+      evidence = clean(evidence)
+      check_evidence(hours, evidence)
       now = Time.current
-      update!(status: "approved", approved_hours: hours, feedback: feedback.presence, analysis: analysis,
+      update!(status: "approved", approved_hours: hours, feedback: feedback.presence, analysis: analysis, **evidence,
         reviewed_by: by, reviewed_at: now, **NO_CLAIM)
       project.update!(approved_at: now, reviewed_by: by, review_note: feedback.presence)
       log "approved", by, hours: hours.to_s("F"), feedback: feedback.presence, analysis: analysis
@@ -142,19 +193,19 @@ class Submission < ApplicationRecord
   end
 
   # The final check: an admin confirms the hours and the justification, and that the plan was bought.
-  def pay!(by:, hours:, note:, justification:)
+  def pay!(by:, hours:, note:, justification:, **evidence)
     decide(by) do
       refuse "Only admins can do the final check." unless by.admin?
       refuse "This has already been paid for." if paid?
       refuse "Approve it first." unless approved?
       edited = edited_justification(justification)
       hours = parse_hours(hours)
-      if note.blank? && hours != approved_hours && (hours > tracked_hours || hours < hours_needed)
-        refuse "Add a note explaining why it's #{hours.to_s("F")} hours (tracked: #{tracked_hours}, needed: #{hours_needed})."
-      end
+      refuse "Add a note explaining why you changed it to #{hours.to_s("F")} hours." if note.blank? && hours != approved_hours
+      evidence = clean(evidence)
+      check_evidence(hours, evidence, note: note)
       now = Time.current
       reviewer_hours = approved_hours
-      update!(approved_hours: hours, paid_at: now, paid_by: by, payment_note: note.presence, justification: edited, **NO_CLAIM)
+      update!(approved_hours: hours, paid_at: now, paid_by: by, payment_note: note.presence, justification: edited, **evidence, **NO_CLAIM)
       project.update!(fulfilled_at: now)
       log "paid", by, hours: hours.to_s("F"), reviewer_hours: reviewer_hours&.to_s("F"), note: note.presence, justification_edited: edited.present?
     end
@@ -178,6 +229,24 @@ class Submission < ApplicationRecord
       yield
     end
     self
+  end
+
+  def exact_hours(seconds) = BigDecimal(seconds * 10 / 3600) / 10 # rounded down, exact so it compares cleanly
+
+  def clean(evidence)
+    evidence.assert_valid_keys(*EVIDENCE)
+    evidence.transform_values { |text| text.to_s.strip.presence }
+  end
+
+  # Without these, a spot-check can fail the project and fine the program.
+  def check_evidence(hours, evidence, note: nil)
+    written = EVIDENCE.index_with { |key| evidence.fetch(key) { self[key] } }
+    refuse "List the specific technical features, like \"OAuth login, REST API, Postgres\"." if written[:technical_features].to_s.length < 20
+    if (hours != counted_hours || hours < minimum_hours || ai_seconds.nil?) && written[:hours_reason].blank? && note.blank?
+      refuse "Say why it's #{hours.to_s("F")} hours (tracked: #{tracked_hours}, counted: #{counted_hours}#{", AI time unknown" if ai_seconds.nil?})."
+    end
+    refuse "This repo was already approved (#{approved_elsewhere}). Say why this is new work, or send it back." if approved_elsewhere.present? && written[:duplicate_reason].blank?
+    refuse "They're over #{Clanker::MAX_AGE} now, so say why it still counts." if over_age? && written[:age_reason].blank?
   end
 
   def refuse(message) = raise(Refused, message)
