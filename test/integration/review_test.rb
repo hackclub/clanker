@@ -335,6 +335,59 @@ class ReviewTest < ActionDispatch::IntegrationTest
     assert_includes copy.approved_elsewhere, "Clanker project ##{@project.id}: 4.0 hours"
   end
 
+  test "nothing gets through unchecked while Ships is down" do
+    Ships.define_singleton_method(:entries) { raise Ships::Error, "Couldn't reach Ships." }
+    as @reviewer
+    post "#{path}/approve", params: verdict(duplicate_reason: "Looked fine")
+    assert_response :unprocessable_entity
+    assert_includes response.body, "Ships is down"
+    as @admin
+    post "#{path}/approve", params: verdict
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict(duplicate_reason: "Searched Ships by hand: nothing")
+    assert @submission.reload.approved?
+  end
+
+  test "after the deadline only projects that were sent back can ship" do
+    fresh = @maker.projects.create!(name: "Late", repo_url: "https://example.com/late", plan: "claude_pro", hackatime_projects: [ "late" ], tracked_seconds: 4 * 3600)
+    travel_to(Time.utc(2027, 1, 16, 11)) { assert_not fresh.too_late?, "still January 15 somewhere" }
+    @submission.send_back!(by: @reviewer, feedback: "Add a README")
+    travel_to(Time.utc(2027, 1, 16, 13)) do
+      assert fresh.too_late?
+      assert_not @project.reload.too_late?
+      as @maker
+      get "/projects/#{fresh.id}/ship"
+      assert_redirected_to "/projects"
+      post "/projects/#{fresh.id}/ship", params: { project: { description: "x" } }
+      assert_not fresh.reload.shipped?
+      get "/projects"
+      assert_includes response.body, "Shipping closed on January 15"
+      assert_select "a", text: "Ship it!", count: 1
+    end
+  end
+
+  test "only people from 13 to 18 can ship" do
+    { 12 => false, 13 => true, 18 => true, 19 => false }.each do |age, allowed|
+      maker = User.find(@maker.id)
+      maker.birthday = (age.years.ago.to_date - 1).iso8601
+      assert_equal allowed, maker.valid?(:ship), "#{age}: #{maker.errors.full_messages}"
+    end
+  end
+
+  test "reloading after a refusal goes back to the review" do
+    as @reviewer
+    get "#{path}/send_back"
+    assert_redirected_to path
+  end
+
+  test "admins can find people who said they're stuck" do
+    @maker.update!(welcome_survey: { "stuck" => "My robot won't turn" })
+    as @admin
+    get "/admin/users?stuck=1"
+    assert_includes response.body, "My robot won&#39;t turn"
+    assert_not_includes response.body, "Omar"
+  end
+
   test "someone who turned 19 needs an explanation" do
     @maker.update!(birthday: 19.years.ago.to_date.iso8601)
     as @reviewer

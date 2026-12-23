@@ -10,6 +10,12 @@
   </div>
 <% end %>
 
+<% if params[:stuck] == "1" %>
+  <p>People who answered "Are you currently stuck on something?" <%= link_to "Show everyone", admin_users_path %></p>
+<% elsif @stuck.any? %>
+  <p><%= link_to "Answers to \"Are you stuck and need help?\" (#{@stuck.count})", admin_users_path(stuck: 1) %></p>
+<% end %>
+
 <% if @users.empty? %><p>Nobody found.</p><% end %>
 
 <% @users.each do |user| %>
@@ -22,6 +28,7 @@
       <%= user.address? ? user.address_lines.join(", ") : "No address" %><br>
       Joined <%= user.created_at.strftime("%b %-d, %Y") %>
     </p>
+    <% if user.welcome_survey["stuck"].present? %><p class="kept"><b>Stuck?</b> <%= user.welcome_survey["stuck"] %></p><% end %>
     <% if user.projects.any? %>
       <ul class="small">
         <% user.projects.each do |project| %>

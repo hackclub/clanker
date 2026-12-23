@@ -3,8 +3,11 @@ module Clanker
   # Only Hackatime time logged on or after this date counts.
   START_DATE = Date.new(2026, 12, 14)
   # Hack Club programs are for people 18 and under.
-  DEADLINE = Date.new(2027, 1, 15)        # Last day to ship.
+  MIN_AGE = 13
   MAX_AGE = 18
+  # The last day to ship something new. It counts until that day is over everywhere on Earth (UTC-12).
+  DEADLINE = Date.new(2027, 1, 15)
+  def self.closed? = Time.now.getlocal("-12:00").to_date > DEADLINE
 
   # Hack Club's rule: time Hackatime calls "ai coding" counts for at most a third.
   def self.counted_seconds(total, ai) = total - ai + ai / 3

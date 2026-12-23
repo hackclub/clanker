@@ -9,6 +9,8 @@ class Admin::UsersController < ApplicationController
       like = "%#{User.sanitize_sql_like(@query)}%"
       @users = @users.where("email ILIKE :q OR name ILIKE :q OR slack_id ILIKE :q", q: like)
     end
+    @stuck = User.where("welcome_survey->>'stuck' <> ''")
+    @users = @users.merge(@stuck) if params[:stuck] == "1"
     @total = User.count
   end
 

@@ -119,11 +119,14 @@ class Submission < ApplicationRecord
       .filter_map { |id, url, hours| "Clanker project ##{id}: #{hours&.to_s("F")} hours" if repo && Ships.normalize(url) == repo }
   end
 
-  # Looks for this repo in every program. If Ships is down, an earlier answer is kept.
+  # Looks for this repo in every program. If Ships is down, an earlier answer is kept, and check_evidence
+  # won't let this through as if nothing had been found.
   def find_duplicates!
+    @ships_down = false
     elsewhere = Ships.lookup(code_url: repo_url, slack_id: nil)[:same_repo].map { |ship| "#{ship.program || "Unknown program"}: #{ship.hours || "?"} hours" }
     update!(approved_elsewhere: (approved_here + elsewhere).join(", "))
   rescue Ships::Error
+    @ships_down = true
     update!(approved_elsewhere: approved_here.join(", ")) if approved_elsewhere.blank?
   end
 
@@ -148,7 +151,7 @@ class Submission < ApplicationRecord
         refuse "#{plan_info.name} needs #{minimum_hours.to_d.to_s("F").delete_suffix(".0")} hours, so #{hours.to_s("F")} isn't enough. Send it back, or send it to second review." if hours < minimum_hours
       end
       evidence = clean(evidence)
-      check_evidence(hours, evidence)
+      check_evidence(hours, evidence, by: by)
       now = Time.current
       update!(status: "approved", approved_hours: hours, feedback: feedback.presence, analysis: analysis, **evidence,
         reviewed_by: by, reviewed_at: now, **NO_CLAIM)
@@ -202,7 +205,7 @@ class Submission < ApplicationRecord
       hours = parse_hours(hours)
       refuse "Add a note explaining why you changed it to #{hours.to_s("F")} hours." if note.blank? && hours != approved_hours
       evidence = clean(evidence)
-      check_evidence(hours, evidence, note: note)
+      check_evidence(hours, evidence, by: by, note: note)
       now = Time.current
       reviewer_hours = approved_hours
       update!(approved_hours: hours, paid_at: now, paid_by: by, payment_note: note.presence, justification: edited, **evidence, **NO_CLAIM)
@@ -239,13 +242,16 @@ class Submission < ApplicationRecord
   end
 
   # Without these, a spot-check can fail the project and fine the program.
-  def check_evidence(hours, evidence, note: nil)
+  def check_evidence(hours, evidence, by:, note: nil)
     written = EVIDENCE.index_with { |key| evidence.fetch(key) { self[key] } }
     refuse "List the specific technical features, like \"OAuth login, REST API, Postgres\"." if written[:technical_features].to_s.length < 20
     if (hours != counted_hours || hours < minimum_hours || ai_seconds.nil?) && written[:hours_reason].blank? && note.blank?
       refuse "Say why it's #{hours.to_s("F")} hours (tracked: #{tracked_hours}, counted: #{counted_hours}#{", AI time unknown" if ai_seconds.nil?})."
     end
     refuse "This repo was already approved (#{approved_elsewhere}). Say why this is new work, or send it back." if approved_elsewhere.present? && written[:duplicate_reason].blank?
+    if @ships_down && approved_elsewhere.blank? && !(by.admin? && written[:duplicate_reason].present?)
+      refuse "Ships is down, so we can't check if another program already approved this repo. Try again in a few minutes.#{" Or look it up yourself and write what you found under \"If this repo was approved before\"." if by.admin?}"
+    end
     refuse "They're over #{Clanker::MAX_AGE} now, so say why it still counts." if over_age? && written[:age_reason].blank?
   end
 

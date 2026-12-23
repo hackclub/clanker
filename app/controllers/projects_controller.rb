@@ -73,7 +73,7 @@ class ProjectsController < ApplicationController
       end
       capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
       PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
-      redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it and email you about your plan."
+      redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it. Check your projects page for the result."
     else
       @identity_problems = current_user.errors.full_messages
       current_user.errors.clear
@@ -113,6 +113,10 @@ class ProjectsController < ApplicationController
 
   # Re-checks the hours with Hackatime, then explains what's missing if the project can't ship yet.
   def shippable?
+    if @project.too_late?
+      redirect_to projects_path, alert: "Shipping closed on #{Clanker::DEADLINE.strftime("%B %-d")}, so new projects can't be shipped any more."
+      return false
+    end
     # Logins from before we stored a Hack Club Auth token have no way to fetch name, address or birthday.
     if current_user.hca_token.blank? && !current_user.dev?
       redirect_to login_path, allow_other_host: true

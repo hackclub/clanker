@@ -60,7 +60,7 @@
     <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then reload this page.</p>
   <% end %>
 
-  <p class="hint">We'll email you at <b class="ph-no-capture"><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
+  <p class="hint">Your plan goes to <b class="ph-no-capture"><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
 
   <div class="row">
     <%= form.submit "Ship it!", class: "btn", style: "font-weight: bold", disabled: @identity_problems.present? %>

@@ -94,7 +94,8 @@ bin/rails "clanker:admin[someone@example.com]"
 Commits and READMEs come from GitHub, which allows 60 requests an hour without a key. For more, plus line counts
 on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials as `gh_proxy.api_key`.
 
+New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped before and sent back still can.
+
 ## Not built yet
 
 - Sending approved projects to the Unified YSWS Database automatically (use the CSV), and emailing people.
-- Shipping isn't closed after the deadline (`Clanker::DEADLINE`); the date is only shown on the home page.

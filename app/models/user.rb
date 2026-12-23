@@ -88,6 +88,8 @@ class User < ApplicationRecord
       errors.add(:base, "Your Hack Club account has no birthday on it")
     elsif age > Clanker::MAX_AGE
       errors.add(:base, "Hack Club programs are for people #{Clanker::MAX_AGE} and under")
+    elsif age < Clanker::MIN_AGE
+      errors.add(:base, "Clanker is for people #{Clanker::MIN_AGE} and older")
     end
   end
 end

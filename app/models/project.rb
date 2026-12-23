@@ -67,6 +67,8 @@ class Project < ApplicationRecord
   def percent = [ (plan_seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
   def ready? = hackatime_projects.any? && plan_seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?
+  # After the deadline nothing new can ship, but a project that was sent back can still be fixed and shipped again.
+  def too_late? = Clanker.closed? && !shipped? && review_note.blank? && submissions.empty?
 
   # totals: { "hackatime project name" => seconds logged since the program started }
   # ai: how many of those seconds were AI coding, or nil if we couldn't find out (reviewing asks again)

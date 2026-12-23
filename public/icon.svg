@@ -1,3 +1,8 @@
-<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="256" cy="256" r="256" fill="red"/>
+<svg width="512" height="512" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+  <path fill="#000080" d="M0 0h16v16H0z"/>
+  <path fill="#ff0" d="M7 1h2v2H7z"/>
+  <path fill="#c0c0c0" d="M7 3h2v1h5v10H2V4h5z"/>
+  <path fill="#fff" d="M2 4h12v1H3v9H2z"/>
+  <path fill="#000" d="M4 6h3v3H4zM9 6h3v3H9zM4 11h8v1H4z"/>
+  <path fill="#0f0" d="M5 7h1v1H5zM10 7h1v1h-1z"/>
 </svg>

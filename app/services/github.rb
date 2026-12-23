@@ -99,7 +99,7 @@ module Github
 
   # { sha => { "additions" => 1, "deletions" => 2 } }. A commit that can't be read is just left out.
   def self.line_stats(path, shas)
-    shas.each_slice(5).flat_map do |slice|
+    shas.each_slice(10).flat_map do |slice|
       slice.map do |sha|
         Thread.new do
           [ sha, JSON.parse(get("/repos/#{path}/commits/#{sha}"))["stats"] ]

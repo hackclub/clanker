@@ -3,7 +3,7 @@
 <p>Build <i>anything</i>. Work on it for 4 hours. Hack Club pays for a month of ChatGPT, Claude, Gemini, or Grok.</p>
 <p class="start"><%= link_to (current_user ? "Go to your projects!" : "Click here to start!"), (current_user ? projects_path : start_path) %></p>
 <p class="small on-phone">On your phone? Sign up now and build later on a computer.</p>
-<p class="small">[ <a href="#plans">Plans</a> | <a href="#rules">Rules</a> | <a href="#faq">FAQ</a> | <a href="https://hackclub.com/slack">Slack</a> ] &nbsp; Ends <%= Clanker::DEADLINE.strftime("%B %-d") %>. A Hack Club program by @cskartikey.</p>
+<p class="small">[ <a href="#plans">Plans</a> | <a href="#rules">Rules</a> | <a href="#faq">FAQ</a> | <a href="https://hackclub.com/slack">Slack</a> ] &nbsp; <%= Clanker.closed? ? "Ended" : "Ends" %> <%= Clanker::DEADLINE.strftime("%B %-d") %>. A Hack Club program by @cskartikey.</p>
 
 <h2 id="how">How it works</h2>
 <ol>

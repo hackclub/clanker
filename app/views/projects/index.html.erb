@@ -4,6 +4,7 @@
   <%= button_to "Log out", logout_path, method: :delete, class: "btn" %>
 </div>
 <h2 style="margin-top: 0 !important">Your projects</h2>
+<% if Clanker.closed? %><p class="flash"><b>Shipping closed on <%= Clanker::DEADLINE.strftime("%B %-d") %>.</b> Projects that were already shipped still get reviewed, and if yours was sent back you can fix it and ship it again.</p><% end %>
 
 <% unless current_user.hackatime_connected? %>
   <div class="project">
@@ -43,9 +44,9 @@
       <% if project.fulfilled? %>
         <p><b>Done!</b> Your <%= project.plan_info.name %> plan has been sent. Check your email.</p>
       <% elsif project.approved? %>
-        <p><b>Approved!</b> We'll email you about your <%= project.plan_info.name %> plan soon.</p>
+        <p><b>Approved!</b> Next we do a final check and get your <%= project.plan_info.name %> plan. This page will say when it's done.</p>
       <% else %>
-        <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.</b> We'll review it and email you about your plan.</p>
+        <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>.</b> We'll review it, and the result will show up here.</p>
       <% end %>
     <% elsif project.rejected_for_good? %>
     <% elsif project.hackatime_projects.empty? %>
@@ -56,7 +57,7 @@
       <p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>.</p>
       <% if project.ai_seconds.to_i.positive? && !project.plan_by_tracked_hours? %><p class="hint">Hackatime tracked <%= (project.seconds / 3600.0).floor(1) %> hours, and <%= (project.ai_seconds / 3600.0).floor(1) %> of them were AI coding, which counts for a third.</p><% end %>
       <div class="row">
-        <% if project.ready? %>
+        <% if project.ready? && !project.too_late? %>
           <%= link_to "Ship it!", ship_project_path(project), class: "btn", style: "font-weight: bold" %>
         <% end %>
         <% if !project.ready? && test_ship? %>
@@ -69,7 +70,7 @@
 <% end %>
 
 <div class="row">
-  <%= link_to "New project", new_project_path, class: "btn" %>
+  <% unless Clanker.closed? %><%= link_to "New project", new_project_path, class: "btn" %><% end %>
   <% if @projects.any? && current_user.hackatime_connected? %>
     <%= button_to "Refresh hours", sync_projects_path, class: "btn" %>
   <% end %>

@@ -16,6 +16,7 @@ Rails.application.routes.draw do
     get :feedback, on: :member, action: :feedback_form
     post :feedback, on: :member
     post :sync, on: :collection
+    get "", on: :member, to: redirect("/projects/%{id}/edit") # reloading after a refused edit
     get :screenshot, on: :member, to: "screenshots#show"
   end
 
@@ -27,6 +28,8 @@ Rails.application.routes.draw do
       get :next, on: :collection
       member do
         %i[claim heartbeat draft approve send_back escalate return_to_queue pay].each { |action| post action }
+        # Reloading after a refused decision asks for the same address again, so go back to the review.
+        %i[draft approve send_back escalate return_to_queue pay].each { |action| get action, to: redirect("/admin/submissions/%{id}") }
         delete :claim, action: :release
         put :checklist
         # Panels the review page loads once it's open, since they wait on other services.
