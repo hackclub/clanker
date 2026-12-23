@@ -432,6 +432,22 @@ class ReviewTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Tests normally skip CSRF checks, but browsers don't: every button has to work with the token its form has.
+  test "every review button works with CSRF protection on" do
+    ActionController::Base.allow_forgery_protection = true
+    as @reviewer
+    %w[draft send_back approve].each do |action|
+      submission = ship(@maker, "Button-#{action}").submissions.first
+      get "/admin/submissions/#{submission.id}"
+      form = css_select("form[action$='/approve']").first
+      button = form.css("input[type=submit]").find { |input| (input["formaction"] || form["action"]).end_with?("/#{action}") }
+      post button["formaction"] || form["action"], params: verdict(authenticity_token: form.at_css("input[name=authenticity_token]")["value"])
+      assert_response :redirect, action
+    end
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
   FEATURES = "Line following with PID, Bluetooth remote".freeze
 
   private

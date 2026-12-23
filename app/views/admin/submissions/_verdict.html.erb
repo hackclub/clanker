@@ -1,4 +1,5 @@
-<%= form_with url: approve_admin_submission_path(@submission), method: :post, data: { guard: true } do |form| %>
+<%# Rails ties a form's token to its own URL. This form's buttons go to three, so it needs the token that works for all of them. %>
+<%= form_with url: approve_admin_submission_path(@submission), method: :post, authenticity_token: form_authenticity_token, data: { guard: true } do |form| %>
   <fieldset <%= "disabled" unless @open %>>
     <%= form.label :approved_hours do %>Approved hours (<%= @submission.tracked_hours %> tracked, <%= @submission.counted_hours %> count, <%= @submission.plan_info.name %> needs <%= @submission.hours_needed %>)
       <%= form.number_field :approved_hours, value: @form[:approved_hours], step: "0.01", min: 0 %>
