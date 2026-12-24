@@ -144,6 +144,15 @@ class ReviewTest < ActionDispatch::IntegrationTest
     assert_raises(ActiveRecord::RecordNotUnique) { Project.transaction(requires_new: true) { @project.ship! } }
   end
 
+  test "the new project page opens, and reloading a refused edit goes back to the form" do
+    as @maker
+    get "/projects/new"
+    assert_response :success
+    assert_includes response.body, "Create project"
+    get "/projects/#{@project.id}"
+    assert_redirected_to "/projects/#{@project.id}/edit"
+  end
+
   test "rejected for good can't be edited or shipped" do
     as @reviewer
     post "#{path}/send_back", params: { feedback: "Copied", for_good: "1" }

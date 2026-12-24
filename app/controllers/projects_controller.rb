@@ -2,7 +2,7 @@ class ProjectsController < ApplicationController
   before_action :require_user!
   rate_limit to: 30, within: 1.minute, only: [ :create, :update, :ship, :feedback, :sync ],
     with: -> { redirect_to projects_path, alert: "Slow down a little and try again." }
-  before_action :set_project, only: [ :edit, :update, :ship_form, :ship, :feedback_form, :feedback ]
+  before_action :set_project, only: [ :show, :edit, :update, :ship_form, :ship, :feedback_form, :feedback ]
   before_action :refuse_if_shipped, only: [ :edit, :update, :ship_form, :ship ]
   before_action :load_hackatime, only: [ :new, :create, :edit, :update ]
 
@@ -25,6 +25,11 @@ class ProjectsController < ApplicationController
     else
       render :new, status: :unprocessable_entity
     end
+  end
+
+  # There's no separate project page. Reloading after a refused edit lands here.
+  def show
+    redirect_to edit_project_path(@project)
   end
 
   def edit

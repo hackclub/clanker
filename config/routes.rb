@@ -10,13 +10,12 @@ Rails.application.routes.draw do
   get "hackatime/connect", to: "hackatime#connect", as: :hackatime_connect
   get "hackatime/callback", to: "hackatime#callback"
 
-  resources :projects, except: [ :show, :destroy ] do
+  resources :projects, except: :destroy do
     get :ship, on: :member, action: :ship_form
     post :ship, on: :member
     get :feedback, on: :member, action: :feedback_form
     post :feedback, on: :member
     post :sync, on: :collection
-    get "", on: :member, to: redirect("/projects/%{id}/edit") # reloading after a refused edit
     get :screenshot, on: :member, to: "screenshots#show"
   end
 
