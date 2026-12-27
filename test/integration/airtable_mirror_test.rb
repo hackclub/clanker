@@ -40,45 +40,63 @@ class AirtableMirrorTest < ActiveSupport::TestCase
     back.submissions.first.send_back!(by: @reviewer, feedback: "No README")
 
     assert_equal 2, AirtableMirror.sync
-    assert_equal "Waiting", row(waiting)["Review Status"]
-    assert_equal "Sent back", row(back.reload)["Review Status"]
-    assert_equal "No README", row(back)["Feedback"]
+    assert row(waiting)
+    assert row(back)
     assert_nil row(draft)
     assert_equal 3, @rows.size, "the blank row is left alone"
   end
 
+  test "has the maker's details, but the hours only once it's approved" do
+    robot = project("Robot").tap(&:ship!)
+    ship = robot.submissions.first
+    AirtableMirror.sync
+    assert_equal [ "Maker", "Test", "maker@example.com", "15 Falls Road", "2010-05-05", "octocat" ],
+      row(robot).values_at("First Name", "Last Name", "Email", "Address (Line 1)", "Birthday", "GitHub Username")
+    assert_equal "https://clanker.hackclub.com/admin/submissions/#{ship.id}", row(robot)["Admin Project Link"]
+    decision = [ "Optional - Override Hours Spent", "Optional - Override Hours Spent Justification", "Approved At", "Reviewed By" ]
+    assert_empty row(robot).keys & decision
+
+    ship.update!(status: "approved", approved_hours: 3.5, reviewed_by: @reviewer, reviewed_at: Time.utc(2026, 12, 20), analysis: "Works well")
+    assert_equal 1, AirtableMirror.sync
+    assert_equal decision.sort, (@writes.last["records"].sole["fields"].keys - [ "Project ID" ]).sort
+    assert_equal [ 3.5, "2026-12-20", "Rita Test" ], row(robot).values_at("Optional - Override Hours Spent", "Approved At", "Reviewed By")
+    assert_includes row(robot)["Optional - Override Hours Spent Justification"], "Works well"
+    assert_equal 0, AirtableMirror.sync
+
+    ship.reload.send_back!(by: person("ada", admin: true), feedback: "Broken")
+    AirtableMirror.sync
+    assert_empty row(robot).keys & decision
+  end
+
   test "only sends what changed, and clears what was emptied" do
     robot = project("Robot").tap(&:ship!)
+    robot.update!(heard_from: "Slack")
     project("Boat").ship!
     AirtableMirror.sync
     assert_equal 0, AirtableMirror.sync
     assert_equal 1, @writes.size
 
-    robot.update!(description: nil, nps_score: 9)
+    robot.update!(heard_from: nil, improve: "More plans")
     assert_equal 1, AirtableMirror.sync
-    assert_equal [ "Description", "NPS Score", "Project ID", "Project Updated At" ], @writes.last["records"].sole["fields"].keys.sort
-    assert_not row(robot).key?("Description")
-    assert_equal 9, row(robot)["NPS Score"]
+    assert_equal [ "How can we improve?", "How did you hear about this?", "Project ID" ], @writes.last["records"].sole["fields"].keys.sort
+    assert_not row(robot).key?("How did you hear about this?")
   end
 
-  test "columns have the latest ship, and the JSON has them all" do
+  test "shipping again updates the same row" do
     robot = project("Robot").tap(&:ship!)
-    robot.submissions.first.send_back!(by: @reviewer, feedback: "No README")
-    robot.reload.ship!
     AirtableMirror.sync
-
-    assert_equal 2, row(robot)["Ship Count"]
-    assert_equal "Waiting", row(robot)["Review Status"]
-    assert_nil row(robot)["Feedback"]
-    ships = JSON.parse(row(robot)["All Ships (JSON)"])
-    assert_equal [ "rejected", "pending" ], ships.pluck("status")
-    assert_equal [ "sent_back", "Rita / URITA" ], ships.first["events"].sole.values_at("action", "by")
+    robot.submissions.first.send_back!(by: @reviewer, feedback: "No README")
+    robot.reload.update!(description: "Better")
+    robot.ship!
+    AirtableMirror.sync
+    assert_equal 2, @rows.size
+    assert_equal "Better", row(robot)["Description"]
   end
 
-  test "personal details and tokens stay here" do
+  test "tokens stay here" do
     project("Robot").ship!
     AirtableMirror.sync
-    [ "maker@example.com", "2010-05-05", "Falls Road", "secret-token", "Maker Test" ].each { |secret| assert_not_includes @writes.to_json, secret }
+    assert_not_includes @writes.to_json, "secret-token"
   end
 
   test "sends more than ten rows in batches" do
@@ -118,7 +136,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
 
   def project(name)
-    @maker.projects.create!(name: name, description: "A #{name}", repo_url: "https://example.com/#{name}", playable_url: "https://example.com/play",
+    @maker.projects.create!(name: name, description: "A #{name}", repo_url: "https://github.com/octocat/#{name}", playable_url: "https://example.com/play",
       plan: "claude_pro", hackatime_projects: [ name.downcase ], tracked_seconds: 4 * 3600, ai_seconds: 0)
   end
 

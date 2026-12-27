@@ -101,8 +101,11 @@ New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped be
 Every project that was ever shipped is mirrored to the Projects table of the "YSWS - Clanker" Airtable base,
 whatever its review came to (`app/services/airtable_mirror.rb`). The web server syncs it every 5 minutes, in production
 only, and `bin/rails clanker:airtable` does it right away. It's one way: edits to mirrored columns in Airtable are
-overwritten, other columns are left alone, and rows are never deleted. Makers' names, emails, birthdays and addresses
-aren't copied as columns, but an edited justification can have names in it.
+overwritten, other columns are left alone, and rows are never deleted.
+
+The columns are the ones Taiyaki's Approved Projects table has, plus Project ID, which the sync finds rows by. That
+includes names, emails, birthdays and addresses, so be careful who can open the base. Hours, justification, Approved At
+and Reviewed By stay empty until a project is approved.
 
 To turn it on, make a [personal access token](https://airtable.com/create/tokens) for that base with `data.records:read`
 and `data.records:write`, and add it to credentials as `airtable.api_key` or to the host as `AIRTABLE_API_KEY`.
