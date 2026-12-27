@@ -96,6 +96,18 @@ on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials a
 
 New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped before and sent back still can.
 
+## Airtable
+
+Every project that was ever shipped is mirrored to the Projects table of the "YSWS - Clanker" Airtable base,
+whatever its review came to (`app/services/airtable_mirror.rb`). The web server syncs it every 5 minutes, in production
+only, and `bin/rails clanker:airtable` does it right away. It's one way: edits to mirrored columns in Airtable are
+overwritten, other columns are left alone, and rows are never deleted. Makers' names, emails, birthdays and addresses
+aren't copied as columns, but an edited justification can have names in it.
+
+To turn it on, make a [personal access token](https://airtable.com/create/tokens) for that base with `data.records:read`
+and `data.records:write`, and add it to credentials as `airtable.api_key` or to the host as `AIRTABLE_API_KEY`.
+A new column has to be made in Airtable before it's added to `AirtableMirror::FIELDS`.
+
 ## Not built yet
 
 - Sending approved projects to the Unified YSWS Database automatically (use the CSV), and emailing people.
