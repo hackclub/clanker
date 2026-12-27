@@ -37,3 +37,6 @@ plugin :tmp_restart
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# Copies shipped projects to Airtable every few minutes (production only).
+after_booted { AirtableMirror.start }

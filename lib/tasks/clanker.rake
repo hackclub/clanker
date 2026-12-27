@@ -5,4 +5,10 @@ namespace :clanker do
     user.update!(admin: true)
     puts "#{user.email} is now an admin. The review page is at /admin."
   end
+
+  desc "Copy shipped projects to Airtable now, instead of waiting for the next sync"
+  task airtable: :environment do
+    abort "Only production may write to the real Airtable table." unless Rails.env.production?
+    puts "#{AirtableMirror.sync} rows changed."
+  end
 end
