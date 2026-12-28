@@ -44,6 +44,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # For Claude, which reviews projects as drafts. Needs a key.
+  match "mcp", to: "mcp#handle", via: [ :get, :post, :delete ]
+
   get "survey", to: "surveys#show"
   post "survey", to: "surveys#update"
 

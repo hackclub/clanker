@@ -48,6 +48,7 @@
         <% if submission.claimed_by_other?(current_user) %><b class="tag">Being reviewed by <%= submission.claimed_by.display_name %></b><% end %>
         <% if submission.pending? && @sent_back_by_me.include?(submission.project_id) %><b class="tag">You sent this back before</b><% end %>
         <% if submission.pending? && project.user == current_user %><b class="tag">Yours, so someone else reviews it</b><% end %>
+        <% if submission.pending? && allowed && submission.claude_verdict %><b class="tag">Claude <%= submission.claude_verdict %></b><% end %>
         <% if submission.escalated? && submission.pending? && allowed %>Second review: <%= submission.escalation_note %><% end %>
         <% if submission.reviewed_at && !submission.pending? %>
           <%= submission.approved? ? submission.approved_label(current_user) : "Sent back" %>, reviewed by <%= submission.reviewed_by&.display_name || "someone" %> <%= ago(submission.reviewed_at) %>

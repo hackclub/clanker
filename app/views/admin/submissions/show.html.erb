@@ -13,7 +13,7 @@
     <p class="flash">This is in second review, so only an admin can decide it.</p>
   <% end %>
   <% if @submission.pending? && @submission.escalated? %>
-    <p class="flash"><b>Second review</b>, from <%= @submission.escalated_by&.display_name || "someone" %> <%= ago(@submission.escalated_at) %>: <%= @submission.escalation_note %></p>
+    <p class="flash"><b>Second review</b>, from <%= @submission.escalated_by&.display_name || (@submission.claude_review["flag"] == @submission.escalation_note ? "Claude" : "someone") %> <%= ago(@submission.escalated_at) %>: <%= @submission.escalation_note %></p>
   <% end %>
   <p class="flash" id="read-only" hidden><b>Read only:</b> <span data-holder></span> is reviewing this. <button type="button" class="btn" data-take-over>Take over</button></p>
 
@@ -96,6 +96,7 @@
       </div>
 
       <div id="verdict" role="tabpanel" aria-labelledby="tab-verdict">
+        <%= render "claude" %>
         <%= render @submission.pending? ? "verdict" : @submission.unpaid? && current_user.admin? ? "final_check" : "outcome" %>
       </div>
     </section>

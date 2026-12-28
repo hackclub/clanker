@@ -97,6 +97,29 @@ on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials a
 
 New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped before and sent back still can.
 
+## Claude's reviews
+
+Claude reviews waiting projects through an MCP server at `/mcp` (`app/services/review_tools.rb`). It can only write
+drafts: a person still presses Approve or Send back.
+
+| Tool | What it does |
+|---|---|
+| `list_waiting_projects` | Waiting projects Claude hasn't reviewed, oldest first |
+| `get_project` | What's needed to judge one. Doesn't include who made it |
+| `submit_review` | Hands in a review |
+
+A review has an `outcome` and texts. `approved` needs `technical_features`, `analysis`, `reasoning` and `originality`.
+`rejected` needs `feedback` (for the maker) and `reasoning`. `manual_review` needs `flag`, and goes to second review.
+`reasoning`, `originality` and `flag` are only shown to reviewers. A draft never replaces what a reviewer wrote.
+
+To turn it on, make a key with `openssl rand -hex 32` and add it to credentials as `review_api.key` or to the host as
+`REVIEW_API_KEY`. Without a key it's a 404. Then connect Claude to `https://clanker.hackclub.com/mcp` with the header
+`Authorization: Bearer <key>`: on claude.ai as a custom connector, or in Claude Code with
+
+```
+claude mcp add --transport http clanker https://clanker.hackclub.com/mcp --header "Authorization: Bearer <key>"
+```
+
 ## Telescreen
 
 Approved projects are sent to [Telescreen](https://telescreen.hackclub.com), where Hack Club's Fraud Squad checks the

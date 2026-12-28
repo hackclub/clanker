@@ -50,3 +50,6 @@ gem "opentelemetry-logs-sdk", ">= 0.8.1"
 gem "opentelemetry-exporter-otlp-logs", ">= 0.7.1"
 
 gem "commonmarker", "~> 2.0"
+
+# The MCP server Claude reviews projects through
+gem "mcp", "~> 1.15"
