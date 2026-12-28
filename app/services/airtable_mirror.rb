@@ -1,7 +1,7 @@
 require "net/http"
 require "json"
 
-# Keeps the Projects table of the "YSWS - Clanker" Airtable base the same as our database. Every project
+# Keeps the Approved Projects table of the "YSWS - Clanker" Airtable base the same as our database. Every project
 # that was ever shipped has one row there, found by its Project ID, whatever its review came to. The other
 # columns are the ones Taiyaki's Approved Projects table has, which follow the Unified YSWS template.
 #
@@ -13,7 +13,8 @@ require "json"
 module AirtableMirror
   class Error < StandardError; end
 
-  TABLE = URI("https://api.airtable.com/v0/appJnZLx8fbRfaf2r/Projects")
+  # By ID, so renaming the table in Airtable doesn't stop the sync.
+  TABLE = URI("https://api.airtable.com/v0/appJnZLx8fbRfaf2r/tblp2TTg5modL4ESI")
   KEY = "Project ID"
   EVERY = 5.minutes
   BATCH = 10 # the most Airtable takes at once
