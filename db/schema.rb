@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_235000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -137,6 +137,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_230000) do
     t.string "telescreen_outcome"
     t.text "telescreen_error"
     t.datetime "telescreen_failed_at"
+    t.jsonb "claude_review", default: {}, null: false
+    t.datetime "claude_reviewed_at"
     t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
     t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
     t.index ["paid_by_id"], name: "index_submissions_on_paid_by_id"

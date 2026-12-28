@@ -1,0 +1,11 @@
+<%# Claude's review. Its texts are already in the draft below; this is why, for reviewers only. %>
+<% review = @submission.claude_review %>
+<% if review.present? %>
+  <details open class="claude">
+    <summary><b>Claude: <%= @submission.claude_verdict %></b> <span class="dim"><%= ago(@submission.claude_reviewed_at) %>, only reviewers see this</span></summary>
+    <% { "flag" => "Needs a person because", "reasoning" => "Why", "originality" => "Why it isn't a dupe or copied" }.each do |key, title| %>
+      <% if review[key].present? %><p class="kept"><b><%= title %>:</b> <%= review[key] %></p><% end %>
+    <% end %>
+    <% if @submission.pending? && review["outcome"] != "manual_review" %><p class="hint">The form below is filled in with its draft. Check it, change what's wrong, then decide.</p><% end %>
+  </details>
+<% end %>

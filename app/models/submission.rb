@@ -30,6 +30,12 @@ class Submission < ApplicationRecord
   # What the guidelines want written down besides the hours.
   EVIDENCE = %i[technical_features hours_reason duplicate_reason age_reason].freeze
 
+  # What Claude can say about a ship, with how long each text may be, and what each outcome can't do without.
+  CLAUDE_TEXTS = { technical_features: 2000, analysis: 5000, feedback: 5000, duplicate_reason: 2000, reasoning: 10_000, originality: 5000, flag: 2000 }.freeze
+  CLAUDE_OUTCOMES = { "approved" => %w[technical_features analysis reasoning originality], "rejected" => %w[feedback reasoning], "manual_review" => %w[flag] }.freeze
+  # The ones that go in the reviewer's draft. The others are only shown next to it.
+  CLAUDE_DRAFTS = %w[technical_features analysis feedback duplicate_reason].freeze
+
   belongs_to :project
   belongs_to :reviewed_by, class_name: "User", optional: true
   belongs_to :escalated_by, class_name: "User", optional: true
@@ -144,6 +150,32 @@ class Submission < ApplicationRecord
   rescue Ships::Error
     @ships_down = true
     update!(approved_elsewhere: approved_here.join(", ")) if approved_elsewhere.blank?
+  end
+
+  # Whether find_duplicates! got to ask every program, rather than finding Ships down.
+  def duplicates_checked? = @ships_down == false
+
+  # --- Claude's review: a draft for a person to check. It never decides anything. ---
+
+  def claude_verdict = { "approved" => "would approve", "rejected" => "would send back", "manual_review" => "needs a person" }[claude_review["outcome"]]
+
+  # Fills in the draft, but never over something a reviewer wrote. What it can't judge goes to second review.
+  def take_claude_review!(review)
+    review = review.to_h.stringify_keys.transform_values { |text| text.to_s.gsub("\r\n", "\n").strip }.compact_blank
+    needed = CLAUDE_OUTCOMES[review["outcome"]] or refuse "The outcome has to be one of: #{CLAUDE_OUTCOMES.keys.join(", ")}."
+    missing = needed - review.keys
+    refuse "#{review["outcome"]} also needs: #{missing.join(", ")}." if missing.any?
+    too_long = CLAUDE_TEXTS.select { |key, max| review[key.to_s].to_s.length > max }
+    refuse "Too long: #{too_long.map { |key, max| "#{key} (at most #{max} characters)" }.join(", ")}." if too_long.any?
+    with_lock do
+      refuse "This has already been reviewed." unless pending?
+      refuse "Someone is reviewing this right now." if claim_active?
+      CLAUDE_DRAFTS.each { |key| self[key] = review[key] if self[key].blank? || self[key] == claude_review[key] }
+      assign_attributes(escalated_at: Time.current, escalated_by: nil, escalation_note: review["flag"]) if review["outcome"] == "manual_review" && !escalated?
+      update!(claude_review: review, claude_reviewed_at: Time.current)
+      log "claude_reviewed", nil, outcome: review["outcome"]
+    end
+    self
   end
 
   # --- Decisions ---
