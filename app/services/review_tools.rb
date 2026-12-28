@@ -1,5 +1,5 @@
 # What Claude can do over MCP: read the review queue and hand in reviews. Those only fill in the draft on the review
-# page: nothing here can approve, send back or pay for a project, so a leaked token can't either.
+# page: nothing here can approve, send back or pay for a project, so a leaked key can't either.
 module ReviewTools
   INSTRUCTIONS = <<~TEXT.freeze
     Reviews projects shipped to Clanker, a Hack Club program. Your reviews are drafts: a person reads them and decides.
@@ -23,26 +23,26 @@ module ReviewTools
 
   ID = { type: "integer", description: "The submission's id, from list_waiting_projects" }.freeze
 
-  # The blocks run inside the tool, not here, so they name this module. user is the admin who connected Claude, and review_url gives the address of a submission's review page.
-  def self.server(user:, review_url:)
+  # The blocks run inside the tool, not here, so they name this module. review_url gives the address of a submission's review page.
+  def self.server(review_url:)
     configuration = MCP::Configuration.new(exception_reporter: ->(error, _) { Rails.error.report(error, handled: true) })
     server = MCP::Server.new(name: "clanker", title: "Clanker reviews", version: "1.0.0", instructions: INSTRUCTIONS, configuration: configuration)
 
     server.define_tool(name: "list_waiting_projects", annotations: READS, input_schema: { properties: {}, additionalProperties: false },
       description: "Projects waiting for a review that you haven't reviewed yet, longest wait first. At most 100.") do
-      ReviewTools.answer { { submissions: ReviewTools.waiting(user) } }
+      ReviewTools.answer { { submissions: ReviewTools.waiting } }
     end
 
     # Reading a project also saves what Hackatime and Ships say about it, like opening its review page does.
     server.define_tool(name: "get_project", annotations: READS, input_schema: { properties: { id: ID }, required: [ "id" ], additionalProperties: false },
       description: "Everything needed to judge one project. If duplicates_checked is false, we couldn't ask if other programs already approved the repo.") do |id:|
-      ReviewTools.answer { ReviewTools.details(ReviewTools.find(id, user)) }
+      ReviewTools.answer { ReviewTools.details(Submission.find(id)) }
     end
 
     server.define_tool(name: "submit_review", annotations: WRITES, input_schema: review_schema,
       description: "Hands in your review as a draft. approved needs technical_features, analysis, reasoning and originality. " \
         "rejected needs feedback and reasoning. manual_review needs flag, and sends the project to second review. Sending it again replaces your draft.") do |id:, server_context: nil, **review|
-      ReviewTools.answer { { ok: true, review_page: review_url.call(Submission.find(id).take_claude_review!(review, by: user)) } }
+      ReviewTools.answer { { ok: true, review_page: review_url.call(Submission.find(id).take_claude_review!(review)) } }
     end
     server
   end
@@ -63,13 +63,8 @@ module ReviewTools
 
   def self.refusal(message) = MCP::Tool::Response.new([ { type: "text", text: message } ], error: true)
 
-  # Nobody reviews their own project, and Claude doesn't do it for them either.
-  def self.find(id, user)
-    Submission.find(id).tap { |ship| raise Submission::Refused, "You can't review your own project." unless ship.reviewable_by?(user) }
-  end
-
-  def self.waiting(user)
-    Submission.queue.where(claude_reviewed_at: nil).order(:created_at).limit(100).includes(project: :user).select { |ship| ship.reviewable_by?(user) }.map { |ship| { id: ship.id, name: ship.name, shipped_at: ship.created_at.iso8601 } }
+  def self.waiting
+    Submission.queue.where(claude_reviewed_at: nil).order(:created_at).limit(100).map { |ship| { id: ship.id, name: ship.name, shipped_at: ship.created_at.iso8601 } }
   end
 
   # Nothing that says who made it: no name, email, birthday or address.

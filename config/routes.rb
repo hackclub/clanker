@@ -44,15 +44,8 @@ Rails.application.routes.draw do
     end
   end
 
-  # For Claude, which reviews projects as drafts once an admin has connected it.
-  match "mcp", to: "mcp#handle", via: [ :get, :post, :delete ], as: :mcp
-  get ".well-known/oauth-protected-resource/mcp", to: "oauth#resource", as: :oauth_resource
-  get ".well-known/oauth-protected-resource", to: "oauth#resource"
-  get ".well-known/oauth-authorization-server", to: "oauth#server"
-  post "oauth/register", to: "oauth#register"
-  get "oauth/authorize", to: "oauth#authorize"
-  post "oauth/authorize", to: "oauth#decide"
-  post "oauth/token", to: "oauth#token"
+  # For Claude, which reviews projects as drafts. Needs a key.
+  match "mcp", to: "mcp#handle", via: [ :get, :post, :delete ]
 
   get "survey", to: "surveys#show"
   post "survey", to: "surveys#update"

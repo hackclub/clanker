@@ -4,7 +4,6 @@ class User < ApplicationRecord
   DEV_HCA_ID = "dev" # the made-up account /dev_login creates in development
 
   has_many :projects, dependent: :destroy
-  has_many :mcp_grants, dependent: :delete_all
 
   # Reviewers can review projects. Admins can too, and also see addresses, do the final check and manage people.
   def can_review? = admin? || reviewer?

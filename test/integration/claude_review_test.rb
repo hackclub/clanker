@@ -1,12 +1,14 @@
 require "test_helper"
 
 class ClaudeReviewTest < ActionDispatch::IntegrationTest
+  KEY = "k" * 40
   REAL_ENTRIES = Ships.method(:entries)
   REAL_CURRENT_USER = ApplicationController.instance_method(:current_user)
   APPROVED = { outcome: "approved", technical_features: "Line following with PID, Bluetooth remote", analysis: "Drove the robot in the demo",
     reasoning: "Real hardware, 30 commits", originality: "No similar repo found" }.freeze
 
   setup do
+    ENV["REVIEW_API_KEY"] = KEY
     Ships.define_singleton_method(:entries) { [] }
     @maker = person("maker", slack_id: "UMAKER", email: "maker@example.com", address_line1: "15 Falls Road", birthday: "2010-05-05")
     @reviewer = person("rita", reviewer: true)
@@ -14,43 +16,27 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
     @project = @maker.projects.create!(name: "Robot", description: "A robot", repo_url: "https://example.com/robot", playable_url: "https://example.com/play",
       plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, ai_seconds: 0).tap(&:ship!)
     @ship = @project.submissions.first
-    @token = token_for(@admin)
   end
 
   teardown do
+    ENV.delete("REVIEW_API_KEY")
     Ships.define_singleton_method(:entries, REAL_ENTRIES)
     ApplicationController.define_method(:current_user, REAL_CURRENT_USER)
   end
 
-  test "needs a token, and it stops working when the person does" do
-    [ nil, "", "wrong", @token + "x" ].each do |token|
-      send_review(APPROVED, token: token)
+  test "needs the key, and is off without a good one" do
+    [ nil, "", "wrong", KEY + "x" ].each do |key|
+      send_review(APPROVED, key: key)
       assert_response :unauthorized
-      assert_equal 'Bearer resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"', response.headers["WWW-Authenticate"]
     end
     as @admin
-    rpc "tools/list", token: nil
+    rpc "tools/list", key: nil
     assert_response :unauthorized, "being logged in isn't enough"
-    rpc "tools/list"
-    assert_response :success
-    travel(61.minutes) { rpc "tools/list"; assert_response :unauthorized }
-    @admin.update!(admin: false, reviewer: true)
-    rpc "tools/list"
-    assert_response :unauthorized
-    @admin.update!(admin: true, session_epoch: 1)
-    rpc "tools/list"
-    assert_response :unauthorized
-    assert_nil @ship.reload.claude_reviewed_at
-  end
-
-  test "can't touch the project of whoever connected it" do
-    @maker.update!(admin: true)
-    @token = token_for(@maker)
-    assert_empty call("list_waiting_projects")["submissions"]
-    call("get_project", id: @ship.id)
-    assert_refused
-    send_review(APPROVED)
-    assert_refused
+    [ nil, "", "short" ].each do |key|
+      ENV["REVIEW_API_KEY"] = key
+      rpc "tools/list", key: key
+      assert_response :not_found
+    end
     assert_nil @ship.reload.claude_reviewed_at
   end
 
@@ -161,20 +147,15 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
 
   private
 
-  def token_for(user)
-    code = McpGrant.start!(user: user, client_id: "c", redirect_uri: "r", code_challenge: Base64.urlsafe_encode64(Digest::SHA256.digest("v"), padding: false))
-    McpGrant.trade_code(code: code, client_id: "c", redirect_uri: "r", code_verifier: "v")[:access_token]
-  end
-
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
-  def headers(token = @token) = { "Authorization" => ("Bearer #{token}" if token), "Accept" => "application/json, text/event-stream" }.compact
+  def headers(key = KEY) = { "Authorization" => ("Bearer #{key}" if key), "Accept" => "application/json, text/event-stream" }.compact
 
-  def rpc(method, token: @token, **params)
-    post "/mcp", params: { jsonrpc: "2.0", id: 1, method: method, params: params }, headers: headers(token), as: :json
+  def rpc(method, key: KEY, **params)
+    post "/mcp", params: { jsonrpc: "2.0", id: 1, method: method, params: params }, headers: headers(key), as: :json
   end
 
-  def use(tool, arguments, token: @token) = rpc("tools/call", token: token, name: tool, arguments: arguments)
-  def send_review(review = {}, token: @token, **texts) = use("submit_review", { id: @ship.id, **review, **texts }, token: token)
+  def use(tool, arguments, key: KEY) = rpc("tools/call", key: key, name: tool, arguments: arguments)
+  def send_review(review = {}, key: KEY, **texts) = use("submit_review", { id: @ship.id, **review, **texts }, key: key)
   def assert_refused(message = nil) = assert(response.parsed_body.dig("result", "isError"), message || response.body)
 
   # What a tool answered, or nil if it refused.

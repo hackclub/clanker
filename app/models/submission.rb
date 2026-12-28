@@ -160,7 +160,7 @@ class Submission < ApplicationRecord
   def claude_verdict = { "approved" => "would approve", "rejected" => "would send back", "manual_review" => "needs a person" }[claude_review["outcome"]]
 
   # Fills in the draft, but never over something a reviewer wrote. What it can't judge goes to second review.
-  def take_claude_review!(review, by:)
+  def take_claude_review!(review)
     review = review.to_h.stringify_keys.transform_values { |text| text.to_s.gsub("\r\n", "\n").strip }.compact_blank
     needed = CLAUDE_OUTCOMES[review["outcome"]] or refuse "The outcome has to be one of: #{CLAUDE_OUTCOMES.keys.join(", ")}."
     missing = needed - review.keys
@@ -168,13 +168,12 @@ class Submission < ApplicationRecord
     too_long = CLAUDE_TEXTS.select { |key, max| review[key.to_s].to_s.length > max }
     refuse "Too long: #{too_long.map { |key, max| "#{key} (at most #{max} characters)" }.join(", ")}." if too_long.any?
     with_lock do
-      refuse "You can't review your own project." unless reviewable_by?(by)
       refuse "This has already been reviewed." unless pending?
       refuse "Someone is reviewing this right now." if claim_active?
       CLAUDE_DRAFTS.each { |key| self[key] = review[key] if self[key].blank? || self[key] == claude_review[key] }
       assign_attributes(escalated_at: Time.current, escalated_by: nil, escalation_note: review["flag"]) if review["outcome"] == "manual_review" && !escalated?
       update!(claude_review: review, claude_reviewed_at: Time.current)
-      log "claude_reviewed", by, outcome: review["outcome"]
+      log "claude_reviewed", nil, outcome: review["outcome"]
     end
     self
   end
