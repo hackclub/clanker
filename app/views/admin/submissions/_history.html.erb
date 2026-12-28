@@ -5,9 +5,12 @@
   <% else %>
     <% details = entry.details %>
     <b><%= { "approved" => "Approved", "sent_back" => "Sent back", "rejected_for_good" => "Rejected for good", "escalated" => "Sent to second review",
-             "returned_to_queue" => "Returned to the queue", "paid" => "Paid", "note_updated" => "Changed the project notes" }[entry.action] %></b>
+             "returned_to_queue" => "Returned to the queue", "paid" => "Paid", "note_updated" => "Changed the project notes",
+             "telescreen_sent" => "Sent to Telescreen", "telescreen_result" => "Telescreen's result: #{details["result"].to_s.humanize.downcase}",
+             "telescreen_reopened" => "Telescreen is checking it again" }[entry.action] %></b>
     <%= "for #{details["hours"].delete_suffix(".0")} hours" if details["hours"] %>
-    by <%= entry.user&.display_name || "someone" %>
+    <%= "with #{details["deduction"].delete_suffix(".0")} hours taken off" if details["deduction"] %>
+    <% unless entry.action.start_with?("telescreen_") %>by <%= entry.user&.display_name || "someone" %><% end %>
     <% details.values_at("feedback", "analysis", "note").compact_blank.each do |text| %><br><span class="kept"><%= text %></span><% end %>
   <% end %>
   <br><span class="dim"><%= ago(time) %></span>

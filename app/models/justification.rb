@@ -21,13 +21,14 @@ class Justification
 
   attr_reader :submission
 
-  def approved = submission.approved_hours || submission.counted_hours
+  def approved = submission.paid? ? submission.approved_hours : submission.payable_hours
 
   def hours
     ai = ", including #{number(submission.ai_hours)} hours of AI coding" if submission.ai_seconds.to_i.positive?
     [ "This project was approved for #{number(approved)} hours.",
       "Hackatime tracked #{number(submission.tracked_hours)} hours#{ai}.",
       change,
+      ("Hack Club's Fraud Squad took off #{number(submission.telescreen_deduction)} hours." if submission.telescreen_deduction),
       ("Final check note: #{submission.payment_note}" if submission.payment_note.present?) ]
   end
 
@@ -70,7 +71,16 @@ class Justification
 
   def sign_off
     [ "Submitted by #{person(submission.user)} on #{day(submission.created_at)}.",
+      telescreen,
       ("Final check by #{person(submission.paid_by)} on #{day(submission.paid_at)}." if submission.paid_by) ]
+  end
+
+  def telescreen
+    done = "(Telescreen project #{submission.telescreen_id})"
+    case submission.telescreen_result
+    when "pass", "pass_with_deduction" then "Passed fraud review by Hack Club's Fraud Squad#{" on #{day(submission.telescreen_reviewed_at)}" if submission.telescreen_reviewed_at} #{done}."
+    when "could_not_review" then "The Fraud Squad couldn't review this #{done}, so it was checked in the final check instead."
+    end
   end
 
   def person(user)

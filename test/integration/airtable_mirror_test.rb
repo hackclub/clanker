@@ -46,7 +46,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
     assert_equal 3, @rows.size, "the blank row is left alone"
   end
 
-  test "has the maker's details, but the hours only once it's approved" do
+  test "has the maker's details, but the hours only after the final check" do
     robot = project("Robot").tap(&:ship!)
     ship = robot.submissions.first
     AirtableMirror.sync
@@ -57,13 +57,18 @@ class AirtableMirrorTest < ActiveSupport::TestCase
     assert_empty row(robot).keys & decision
 
     ship.update!(status: "approved", approved_hours: 3.5, reviewed_by: @reviewer, reviewed_at: Time.utc(2026, 12, 20), analysis: "Works well")
+    assert_equal 0, AirtableMirror.sync, "Telescreen can still find something"
+
+    ada = person("ada", admin: true)
+    ship.update!(paid_at: Time.current, paid_by: ada)
     assert_equal 1, AirtableMirror.sync
     assert_equal decision.sort, (@writes.last["records"].sole["fields"].keys - [ "Project ID" ]).sort
     assert_equal [ 3.5, "2026-12-20", "Rita Test" ], row(robot).values_at("Optional - Override Hours Spent", "Approved At", "Reviewed By")
     assert_includes row(robot)["Optional - Override Hours Spent Justification"], "Works well"
     assert_equal 0, AirtableMirror.sync
 
-    ship.reload.send_back!(by: person("ada", admin: true), feedback: "Broken")
+    ship.update!(paid_at: nil)
+    ship.reload.send_back!(by: ada, feedback: "Broken")
     AirtableMirror.sync
     assert_empty row(robot).keys & decision
   end
