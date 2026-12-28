@@ -99,21 +99,26 @@ New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped be
 
 ## Claude's reviews
 
-Claude reviews waiting projects through a small JSON API (`app/controllers/api/submissions_controller.rb`). It can only
-write drafts: a person still presses Approve or Send back.
+Claude reviews waiting projects through an MCP server at `/mcp` (`app/services/review_tools.rb`). It can only write
+drafts: a person still presses Approve or Send back.
 
-| Request | What it does |
+| Tool | What it does |
 |---|---|
-| `GET /api/submissions` | Waiting projects Claude hasn't reviewed, oldest first |
-| `GET /api/submissions/:id` | What's needed to judge one. Doesn't include who made it |
-| `POST /api/submissions/:id/review` | Hands in a review |
+| `list_waiting_projects` | Waiting projects Claude hasn't reviewed, oldest first |
+| `get_project` | What's needed to judge one. Doesn't include who made it |
+| `submit_review` | Hands in a review |
 
 A review has an `outcome` and texts. `approved` needs `technical_features`, `analysis`, `reasoning` and `originality`.
 `rejected` needs `feedback` (for the maker) and `reasoning`. `manual_review` needs `flag`, and goes to second review.
 `reasoning`, `originality` and `flag` are only shown to reviewers. A draft never replaces what a reviewer wrote.
 
 To turn it on, make a key with `openssl rand -hex 32` and add it to credentials as `review_api.key` or to the host as
-`REVIEW_API_KEY`. Send it as `Authorization: Bearer <key>`. Without a key the API is a 404.
+`REVIEW_API_KEY`. Without a key it's a 404. Then connect Claude to `https://clanker.hackclub.com/mcp` with the header
+`Authorization: Bearer <key>`: on claude.ai as a custom connector, or in Claude Code with
+
+```
+claude mcp add --transport http clanker https://clanker.hackclub.com/mcp --header "Authorization: Bearer <key>"
+```
 
 ## Telescreen
 

@@ -45,11 +45,7 @@ Rails.application.routes.draw do
   end
 
   # For Claude, which reviews projects as drafts. Needs a key.
-  namespace :api do
-    resources :submissions, only: [ :index, :show ] do
-      post :review, on: :member
-    end
-  end
+  match "mcp", to: "mcp#handle", via: [ :get, :post, :delete ]
 
   get "survey", to: "surveys#show"
   post "survey", to: "surveys#update"

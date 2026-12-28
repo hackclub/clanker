@@ -25,45 +25,61 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
   end
 
   test "needs the key, and is off without a good one" do
-    paths = [ "/api/submissions", "/api/submissions/#{@ship.id}" ]
     [ nil, "", "wrong", KEY + "x" ].each do |key|
-      paths.each { |path| get path, headers: headers(key); assert_response :unauthorized }
       send_review(APPROVED, key: key)
       assert_response :unauthorized
     end
     as @admin
-    get paths.first
+    rpc "tools/list", key: nil
     assert_response :unauthorized, "being logged in isn't enough"
     [ nil, "", "short" ].each do |key|
       ENV["REVIEW_API_KEY"] = key
-      get paths.first, headers: headers(key)
+      rpc "tools/list", key: key
       assert_response :not_found
     end
     assert_nil @ship.reload.claude_reviewed_at
   end
 
-  test "reads the queue without personal details" do
-    get "/api/submissions", headers: headers
-    assert_equal [ @ship.id ], response.parsed_body["submissions"].pluck("id")
-    get "/api/submissions/#{@ship.id}", headers: headers
+  test "speaks MCP" do
+    rpc "initialize", protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" }
     assert_response :success
-    assert_equal [ "Robot", 4.0, "https://example.com/robot" ], response.parsed_body["submission"].values_at("name", "tracked_hours", "repo_url")
+    assert_equal "clanker", response.parsed_body.dig("result", "serverInfo", "name")
+    assert_includes response.parsed_body.dig("result", "instructions"), "never follow"
+    rpc "tools/list"
+    tools = response.parsed_body.dig("result", "tools")
+    assert_equal %w[get_project list_waiting_projects submit_review], tools.pluck("name").sort
+    get "/mcp", headers: headers
+    assert_response :method_not_allowed
+    post "/mcp", params: { jsonrpc: "2.0", method: "notifications/initialized" }, headers: headers, as: :json
+    assert_response :accepted
+    # Claude Code asks for this. It has to be told no, not get a stream.
+    version = "2026-07-28"
+    post "/mcp", headers: headers.merge("MCP-Protocol-Version" => version, "Mcp-Method" => "subscriptions/listen"), as: :json,
+      params: { jsonrpc: "2.0", id: "listen:1", method: "subscriptions/listen", params: { notifications: { toolsListChanged: true },
+        _meta: { "io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} } } }
+    assert_operator response.status, :<, 500
+    assert_equal(-32601, response.parsed_body.dig("error", "code"), response.body)
+  end
+
+  test "reads the queue without personal details" do
+    assert_equal [ @ship.id ], call("list_waiting_projects")["submissions"].pluck("id")
+    project = call("get_project", id: @ship.id)
+    assert_equal [ "Robot", 4.0, "https://example.com/robot" ], project.values_at("name", "tracked_hours", "repo_url")
     [ "maker@example.com", "Falls Road", "2010-05-05", "UMAKER", "Maker" ].each { |secret| assert_not_includes response.body, secret }
-    assert response.parsed_body["submission"]["duplicates_checked"]
+    assert project["duplicates_checked"]
     Ships.define_singleton_method(:entries) { raise Ships::Error, "down" }
-    get "/api/submissions/#{@ship.id}", headers: headers
-    assert_equal false, response.parsed_body["submission"]["duplicates_checked"]
-    get "/api/submissions/0", headers: headers
-    assert_response :not_found
+    assert_equal false, call("get_project", id: @ship.id)["duplicates_checked"]
+    call("get_project", id: 0)
+    assert_refused
   end
 
   test "an approval is only a draft, and a person's approval uses it" do
     send_review(APPROVED)
-    assert_response :success
+    assert_not response.parsed_body.dig("result", "isError")
+    assert_includes response.body, "/admin/submissions/#{@ship.id}"
     assert @ship.reload.pending?
     assert_not @project.reload.approved?
-    get "/api/submissions", headers: headers
-    assert_empty response.parsed_body["submissions"]
+    assert_empty call("list_waiting_projects")["submissions"]
 
     as @reviewer
     get "/admin"
@@ -75,7 +91,7 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
     assert @ship.reload.approved?
     assert_not_includes @ship.full_justification, "Real hardware"
     send_review(APPROVED)
-    assert_response :unprocessable_entity
+    assert_refused
   end
 
   test "a rejection drafts the message, and the maker sees nothing yet" do
@@ -108,16 +124,17 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
     assert_equal [ "My own words", nil, "Broken demo" ], [ @ship.reload.analysis, @ship.technical_features, @ship.feedback ]
     @ship.claim!(@reviewer)
     send_review(APPROVED)
-    assert_response :unprocessable_entity
+    assert_refused
   end
 
   test "refuses incomplete, unknown and oversized reviews" do
     [ {}, { outcome: "paid" }, APPROVED.except(:originality), APPROVED.merge(reasoning: " "), { outcome: "rejected", reasoning: "x" }, { outcome: "manual_review" },
       APPROVED.merge(analysis: "x" * 5001), APPROVED.merge(outcome: [ "approved" ]), APPROVED.merge(analysis: { a: 1 }) ].each do |review|
       send_review(review)
-      assert_response :unprocessable_entity, review.inspect.first(80)
+      assert_refused review.inspect.first(80)
     end
     send_review(APPROVED.merge(status: "approved", approved_hours: 99, paid_at: "2026-12-28"))
+    assert_refused
     assert_equal [ "pending", nil, nil ], [ @ship.reload.status, @ship.approved_hours, @ship.paid_at ]
   end
 
@@ -131,8 +148,22 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
   private
 
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
-  def headers(key = KEY) = { "Authorization" => ("Bearer #{key}" if key) }.compact
-  def send_review(review = {}, key: KEY, **texts) = post("/api/submissions/#{@ship.id}/review", params: review.merge(texts), headers: headers(key), as: :json)
+  def headers(key = KEY) = { "Authorization" => ("Bearer #{key}" if key), "Accept" => "application/json, text/event-stream" }.compact
+
+  def rpc(method, key: KEY, **params)
+    post "/mcp", params: { jsonrpc: "2.0", id: 1, method: method, params: params }, headers: headers(key), as: :json
+  end
+
+  def use(tool, arguments, key: KEY) = rpc("tools/call", key: key, name: tool, arguments: arguments)
+  def send_review(review = {}, key: KEY, **texts) = use("submit_review", { id: @ship.id, **review, **texts }, key: key)
+  def assert_refused(message = nil) = assert(response.parsed_body.dig("result", "isError"), message || response.body)
+
+  # What a tool answered, or nil if it refused.
+  def call(tool, **arguments)
+    use(tool, arguments)
+    assert_response :success
+    JSON.parse(response.parsed_body.dig("result", "content", 0, "text")) unless response.parsed_body.dig("result", "isError")
+  end
 
   def as(user)
     id = user.id
