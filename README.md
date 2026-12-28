@@ -115,7 +115,7 @@ a key nothing is sent, and payments don't wait.
 
 ## Airtable
 
-Every project that was ever shipped is mirrored to the Projects table of the "YSWS - Clanker" Airtable base,
+Every project that was ever shipped is mirrored to the Approved Projects table of the "YSWS - Clanker" Airtable base,
 whatever its review came to (`app/services/airtable_mirror.rb`). The web server syncs it every 5 minutes, in production
 only, and `bin/rails clanker:airtable` does it right away. It's one way: edits to mirrored columns in Airtable are
 overwritten, other columns are left alone, and rows are never deleted.
