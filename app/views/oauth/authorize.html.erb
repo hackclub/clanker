@@ -1,0 +1,19 @@
+<% content_for :title, "Clanker: Connect Claude" %>
+<% if @refusal %>
+  <h2 style="margin-top: 0 !important">Can't connect</h2>
+  <p><%= @refusal %></p>
+<% else %>
+  <h2 style="margin-top: 0 !important">Let <%= @client.name %> review projects?</h2>
+  <p>You're logged in as <b><%= current_user.display_name %></b>. It'll be able to:</p>
+  <ul>
+    <li>Read the projects waiting for a review</li>
+    <li>Hand in reviews as drafts</li>
+  </ul>
+  <p>It can't approve, send back or pay for anything, and it doesn't see makers' names, emails or addresses.</p>
+  <p>You'll be sent back to <b><%= URI.parse(@redirect_uri).host %></b>. <b>Only allow this if you just started connecting Claude yourself.</b></p>
+  <%= form_with url: oauth_authorize_path, method: :post do |form| %>
+    <% @request.to_h.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+    <button class="btn" name="decision" value="allow">Allow</button>
+    <button class="btn" name="decision" value="deny">Cancel</button>
+  <% end %>
+<% end %>

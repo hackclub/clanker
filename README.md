@@ -112,13 +112,15 @@ A review has an `outcome` and texts. `approved` needs `technical_features`, `ana
 `rejected` needs `feedback` (for the maker) and `reasoning`. `manual_review` needs `flag`, and goes to second review.
 `reasoning`, `originality` and `flag` are only shown to reviewers. A draft never replaces what a reviewer wrote.
 
-To turn it on, make a key with `openssl rand -hex 32` and add it to credentials as `review_api.key` or to the host as
-`REVIEW_API_KEY`. Without a key it's a 404. Then connect Claude to `https://clanker.hackclub.com/mcp` with the header
-`Authorization: Bearer <key>`: on claude.ai as a custom connector, or in Claude Code with
+To connect Claude, add `https://clanker.hackclub.com/mcp` as a custom connector on claude.ai, or run
 
 ```
-claude mcp add --transport http clanker https://clanker.hackclub.com/mcp --header "Authorization: Bearer <key>"
+claude mcp add --transport http clanker https://clanker.hackclub.com/mcp
 ```
+
+Then log in with Hack Club and press Allow. Only admins can, and only Claude can be connected
+(`app/controllers/oauth_controller.rb`). Claude acts as whoever connected it, so it can't review their own projects.
+It's cut off when they're logged out from the Users page or stop being an admin.
 
 ## Telescreen
 

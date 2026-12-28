@@ -21,11 +21,12 @@ class SessionsController < ApplicationController
     user.hca_token = token
     user.save!
 
+    return_to = session[:return_to] # only ever set by OauthController, and logging in clears it
     log_in(user)
     identify_in_posthog(user)
     capture_event("user_logged_in", { is_new_user: is_new_user }, user: user)
     PostHogLogs.info("user logged in", is_new_user: is_new_user, posthogDistinctId: user.posthog_distinct_id)
-    redirect_to projects_path
+    redirect_to return_to && return_to["until"].to_i > Time.current.to_i ? return_to["path"] : projects_path
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
     redirect_to start_path, alert: "Hack Club login didn't work. Try again."

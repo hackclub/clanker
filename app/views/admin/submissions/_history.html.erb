@@ -11,7 +11,7 @@
              "claude_reviewed" => "Reviewed by Claude: #{{ "approved" => "would approve", "rejected" => "would send back", "manual_review" => "needs a person" }[details["outcome"]]}" }[entry.action] %></b>
     <%= "for #{details["hours"].delete_suffix(".0")} hours" if details["hours"] %>
     <%= "with #{details["deduction"].delete_suffix(".0")} hours taken off" if details["deduction"] %>
-    <% unless entry.action.start_with?("telescreen_", "claude_") %>by <%= entry.user&.display_name || "someone" %><% end %>
+    <% unless entry.action.start_with?("telescreen_") %><%= entry.action == "claude_reviewed" ? "for" : "by" %> <%= entry.user&.display_name || "someone" %><% end %>
     <% details.values_at("feedback", "analysis", "note").compact_blank.each do |text| %><br><span class="kept"><%= text %></span><% end %>
   <% end %>
   <br><span class="dim"><%= ago(time) %></span>
