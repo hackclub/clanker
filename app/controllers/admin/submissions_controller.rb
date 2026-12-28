@@ -100,7 +100,7 @@ class Admin::SubmissionsController < ApplicationController
     @submission.find_duplicates!
     @submission.approve!(by: current_user, **verdict_params)
     capture_event("project_approved", event_properties.merge(hours: @submission.approved_hours.to_f))
-    redirect_to admin_root_path, notice: "Approved #{@submission.name}. An admin does the final check next."
+    redirect_to admin_root_path, notice: "Approved #{@submission.name}. #{Telescreen.on? ? "Telescreen checks the hours next, then an admin does the final check." : "An admin does the final check next."}"
   end
 
   def send_back
@@ -169,7 +169,7 @@ class Admin::SubmissionsController < ApplicationController
       ReviewEvent.where(submission: @ships).includes(:user).map { |event| [ event.created_at, event, nil ] }).sort_by(&:first).reverse
     # What the forms show: what was just typed if it was refused, otherwise what's saved.
     @form = {
-      approved_hours: params[:approved_hours] || (@submission.approved_hours || @submission.counted_hours).to_s,
+      approved_hours: params[:approved_hours] || (@submission.unpaid? ? @submission.payable_hours : @submission.approved_hours || @submission.counted_hours).to_s,
       feedback: params[:feedback] || @submission.feedback,
       analysis: params[:analysis] || @submission.analysis,
       note: params[:note],

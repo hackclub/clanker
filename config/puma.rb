@@ -40,3 +40,6 @@ pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
 
 # Copies shipped projects to Airtable every few minutes (production only).
 after_booted { AirtableMirror.start }
+
+# Has Telescreen check approved projects, and reads back the results (production only).
+after_booted { Telescreen.start }

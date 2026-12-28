@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -128,6 +128,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.text "duplicate_reason"
     t.text "age_reason"
     t.text "approved_elsewhere"
+    t.string "telescreen_id"
+    t.string "telescreen_state"
+    t.string "telescreen_result"
+    t.text "telescreen_note"
+    t.decimal "telescreen_deduction", precision: 7, scale: 2
+    t.datetime "telescreen_reviewed_at"
+    t.string "telescreen_outcome"
+    t.text "telescreen_error"
+    t.datetime "telescreen_failed_at"
     t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
     t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
     t.index ["paid_by_id"], name: "index_submissions_on_paid_by_id"

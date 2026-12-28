@@ -50,7 +50,7 @@
         <% if submission.pending? && project.user == current_user %><b class="tag">Yours, so someone else reviews it</b><% end %>
         <% if submission.escalated? && submission.pending? && allowed %>Second review: <%= submission.escalation_note %><% end %>
         <% if submission.reviewed_at && !submission.pending? %>
-          <%= submission.paid? ? "Paid" : submission.approved? ? "Approved" : "Sent back" %>, reviewed by <%= submission.reviewed_by&.display_name || "someone" %> <%= ago(submission.reviewed_at) %>
+          <%= submission.approved? ? submission.approved_label : "Sent back" %>, reviewed by <%= submission.reviewed_by&.display_name || "someone" %> <%= ago(submission.reviewed_at) %>
         <% end %>
       </p>
     </div>

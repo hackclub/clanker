@@ -1,0 +1,21 @@
+<%# What the Fraud Squad found. Admins only: their note can say how they catch people. %>
+<% case @submission.telescreen_result %>
+<% when "pass" %>
+  <p><b>Telescreen:</b> passed <%= ago(@submission.telescreen_reviewed_at) if @submission.telescreen_reviewed_at %>.</p>
+<% when "pass_with_deduction" %>
+  <p><b>Telescreen:</b> passed with a deduction <%= ago(@submission.telescreen_reviewed_at) if @submission.telescreen_reviewed_at %>.</p>
+  <% unless @submission.telescreen_deduction %><p class="flash">They didn't fill in how many hours to take off, so read their note and change the hours yourself.</p><% end %>
+<% when "could_not_review" %>
+  <p class="flash"><b>Telescreen couldn't review this,</b> so nobody has checked its hours for fraud. It's your call.</p>
+<% when "fraud" %>
+  <p class="flash"><b>Telescreen found fraud,</b> so this can't be paid. The maker hasn't been told and still sees it as waiting for review. Sending it back would tell them.</p>
+<% else %>
+  <% if @submission.telescreen_error %>
+    <p class="flash"><b>Telescreen refused this:</b> <%= @submission.telescreen_error %> It's tried again every hour, and can't be paid until they've checked it.</p>
+  <% elsif @submission.telescreen_waiting? %>
+    <p class="flash"><b>Waiting for Telescreen.</b> <%= { nil => "It's sent within 5 minutes of being approved.", "awaiting_review" => "The Fraud Squad is checking the hours.",
+      "pending_rejection" => "The Fraud Squad opened a case about it." }.fetch(@submission.telescreen_state) { |state| "It's \"#{state}\" there, so ask the Fraud Squad." } %> It can't be paid until they're done.</p>
+  <% end %>
+<% end %>
+<% if @submission.telescreen_deduction %><p>They took off <b><%= @submission.telescreen_deduction %></b> hours, which the final hours below already leave out.</p><% end %>
+<% if @submission.telescreen_note.present? %><p class="kept"><b>Their note (don't share it with the maker):</b> <%= @submission.telescreen_note %></p><% end %>

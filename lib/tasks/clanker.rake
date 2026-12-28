@@ -11,4 +11,11 @@ namespace :clanker do
     abort "Only production may write to the real Airtable table." unless Rails.env.production?
     puts "#{AirtableMirror.sync} rows changed."
   end
+
+  desc "Send approved projects to Telescreen and read its results now, instead of waiting for the next sync"
+  task telescreen: :environment do
+    abort "Only production may send projects to the real Fraud Squad." unless Rails.env.production?
+    Telescreen.sync
+    puts "Done."
+  end
 end

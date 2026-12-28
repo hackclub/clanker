@@ -21,7 +21,7 @@ module AirtableMirror
   TEXT_MAX = 100_000 # characters in a long text field
 
   # Every column we fill in, from the latest ship and its maker. A new one has to be added in Airtable first.
-  # Hours, justification, date and reviewer stay empty until it's approved, so nothing gets handed in too early.
+  # Hours, justification, date and reviewer stay empty until the final check is done, so nothing gets handed in too early.
   FIELDS = {
     KEY => ->(ship) { ship.project_id },
     "Code URL" => ->(ship) { ship.repo_url },
@@ -39,13 +39,13 @@ module AirtableMirror
     "Country" => ->(ship) { ship.user.country },
     "ZIP / Postal Code" => ->(ship) { ship.user.postal_code },
     "Birthday" => ->(ship) { ship.user.birthdate&.iso8601 },
-    "Optional - Override Hours Spent" => ->(ship) { ship.approved_hours if ship.approved? },
-    "Optional - Override Hours Spent Justification" => ->(ship) { ship.full_justification if ship.approved? },
+    "Optional - Override Hours Spent" => ->(ship) { ship.approved_hours if ship.paid? },
+    "Optional - Override Hours Spent Justification" => ->(ship) { ship.full_justification if ship.paid? },
     "How did you hear about this?" => ->(ship) { ship.project.heard_from },
     "What are we doing well?" => ->(ship) { ship.project.doing_well },
     "How can we improve?" => ->(ship) { ship.project.improve },
-    "Approved At" => ->(ship) { ship.reviewed_at&.to_date&.iso8601 if ship.approved? },
-    "Reviewed By" => ->(ship) { ship.reviewed_by&.full_name if ship.approved? },
+    "Approved At" => ->(ship) { ship.reviewed_at&.to_date&.iso8601 if ship.paid? },
+    "Reviewed By" => ->(ship) { ship.reviewed_by&.full_name if ship.paid? },
     "Admin Project Link" => ->(ship) { "https://clanker.hackclub.com/admin/submissions/#{ship.id}" }
   }.freeze
 

@@ -63,6 +63,20 @@ class Submission < ApplicationRecord
   def unpaid? = approved? && !paid?
   def escalated? = escalated_at.present?
 
+  # --- Telescreen: the Fraud Squad checks the hours of everything a reviewer approved ---
+
+  def telescreen_waiting? = Telescreen.on? && unpaid? && telescreen_result.nil?
+  def telescreen_fraud? = telescreen_result == "fraud"
+  # What the final check starts from: the reviewer's hours, minus what the Fraud Squad took off.
+  def payable_hours = [ (approved_hours || counted_hours) - telescreen_deduction.to_d, 0.to_d ].max
+
+  # Where an approved ship is, in a few words for the queue and the review page.
+  def approved_label
+    return "Paid" if paid?
+    return "Approved, but Telescreen found fraud" if telescreen_fraud?
+    telescreen_waiting? ? "Approved, waiting for Telescreen" : "Approved, needs the final check"
+  end
+
   # Hours are worth money, so nobody reviews their own project. (In development there's only you.)
   def reviewable_by?(person) = person.can_review? && (person != user || Rails.env.development?)
 
@@ -201,9 +215,11 @@ class Submission < ApplicationRecord
       refuse "Only admins can do the final check." unless by.admin?
       refuse "This has already been paid for." if paid?
       refuse "Approve it first." unless approved?
+      refuse "Telescreen found fraud, so this can't be paid." if telescreen_fraud?
+      refuse "Telescreen hasn't checked this yet, so it can't be paid." if telescreen_waiting?
       edited = edited_justification(justification)
       hours = parse_hours(hours)
-      refuse "Add a note explaining why you changed it to #{hours.to_s("F")} hours." if note.blank? && hours != approved_hours
+      refuse "Add a note explaining why you changed it to #{hours.to_s("F")} hours." if note.blank? && hours != payable_hours
       evidence = clean(evidence)
       check_evidence(hours, evidence, by: by, note: note)
       now = Time.current
@@ -245,7 +261,9 @@ class Submission < ApplicationRecord
   def check_evidence(hours, evidence, by:, note: nil)
     written = EVIDENCE.index_with { |key| evidence.fetch(key) { self[key] } }
     refuse "List the specific technical features, like \"OAuth login, REST API, Postgres\"." if written[:technical_features].to_s.length < 20
-    if (hours != counted_hours || hours < minimum_hours || ai_seconds.nil?) && written[:hours_reason].blank? && note.blank?
+    # The justification already says what the Fraud Squad took off.
+    deducted = telescreen_deduction && hours == payable_hours && approved_hours == counted_hours && ai_seconds
+    if !deducted && (hours != counted_hours || hours < minimum_hours || ai_seconds.nil?) && written[:hours_reason].blank? && note.blank?
       refuse "Say why it's #{hours.to_s("F")} hours (tracked: #{tracked_hours}, counted: #{counted_hours}#{", AI time unknown" if ai_seconds.nil?})."
     end
     refuse "This repo was already approved (#{approved_elsewhere}). Say why this is new work, or send it back." if approved_elsewhere.present? && written[:duplicate_reason].blank?

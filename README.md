@@ -85,7 +85,8 @@ bin/rails "clanker:admin[someone@example.com]"
 - Opening a project claims it, so two people don't review it at once. A claim ends 90 seconds after the page closes.
 - A reviewer **approves** (with hours and an analysis), **sends back** (the maker sees the message and can ship
   again), **rejects for good**, or sends it to **second review**, which only admins can decide.
-- An approved project waits for an admin's **final check**: confirm the hours and the justification, buy the plan,
+- An approved project goes to Telescreen, where the Fraud Squad checks its hours. See Telescreen below.
+- Then it waits for an admin's **final check**: confirm the hours and the justification, buy the plan,
   mark it as paid. The CSV has the Unified YSWS Database's column names.
 - Hack Club's submission guidelines are enforced on approval: specific technical features, a reason whenever the hours
   aren't exactly the counted ones, and a reason if the repo was approved before or the maker is over 18 by now.
@@ -96,6 +97,22 @@ on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials a
 
 New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped before and sent back still can.
 
+## Telescreen
+
+Approved projects are sent to [Telescreen](https://telescreen.hackclub.com), where Hack Club's Fraud Squad checks the
+hours and the Hackatime time (`app/services/telescreen.rb`). The web server syncs every 5 minutes, in production only,
+and `bin/rails clanker:telescreen` does it right away. It works like [Taiyaki's](https://github.com/hackclub/taiyaki/blob/main/docs/review-gates.md).
+
+- It gets the name, links, Hackatime projects, and the maker's Slack and Hackatime IDs. No emails or addresses.
+- A project can't be marked as paid until there's a result. **Pass** goes to the final check, **pass with a deduction**
+  too with those hours taken off, and **couldn't review** too with a warning. **Fraud** can't be paid.
+- The maker sees nothing of this. Until it's paid or sent back, their project just says it's waiting for review.
+- After the final check, Telescreen is told if it was approved or rejected.
+
+To turn it on, Clanker needs an event in Telescreen with a **number** review field called `deflateHours`, for the hours to
+take off. Add the event's API key to credentials as `telescreen.api_key` or to the host as `TELESCREEN_API_KEY`. Without
+a key nothing is sent, and payments don't wait.
+
 ## Airtable
 
 Every project that was ever shipped is mirrored to the Projects table of the "YSWS - Clanker" Airtable base,
@@ -105,7 +122,7 @@ overwritten, other columns are left alone, and rows are never deleted.
 
 The columns are the ones Taiyaki's Approved Projects table has, plus Project ID, which the sync finds rows by. That
 includes names, emails, birthdays and addresses, so be careful who can open the base. Hours, justification, Approved At
-and Reviewed By stay empty until a project is approved.
+and Reviewed By stay empty until the final check is done.
 
 To turn it on, make a [personal access token](https://airtable.com/create/tokens) for that base with `data.records:read`
 and `data.records:write`, and add it to credentials as `airtable.api_key` or to the host as `AIRTABLE_API_KEY`.
