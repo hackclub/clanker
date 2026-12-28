@@ -8,8 +8,9 @@ require "json"
 # Needs the API key of Clanker's event in Telescreen, as telescreen.api_key in credentials or
 # TELESCREEN_API_KEY in the environment. Without one this is all off, and payments don't wait for it.
 module Telescreen
-  # Telescreen is down, or won't talk to us at all. Everything is tried again at the next sync.
   class Error < StandardError; end
+  # We can't reach it, or it won't talk to us at all. Everything is tried again at the next sync.
+  class Down < Error; end
   # It answered, but doesn't want this one project.
   class Refused < Error
     attr_reader :code
@@ -68,12 +69,17 @@ module Telescreen
       .merge(Submission.paid.or(Submission.rejected))
   end
 
-  # One project it won't take must not hold up the others. If all of Telescreen is down, there's no point going on.
+  # Trouble with one project must not hold up the others. Only if Telescreen is down is there no point going on.
   def self.attempt(ship)
     yield
   rescue Refused => error
     Rails.logger.warn("Telescreen refused submission #{ship.id} (#{error.code}): #{error.message}")
     ship.update_columns(telescreen_error: error.message, telescreen_failed_at: Time.current)
+  rescue Down
+    raise
+  rescue => error
+    Rails.logger.error("Telescreen sync failed for submission #{ship.id}: #{error.class}: #{error.message}")
+    Rails.error.report(error, handled: true)
   end
 
   # The external ID makes this safe to repeat: Telescreen answers with the project it already has.
@@ -116,7 +122,7 @@ module Telescreen
         ship.assign_attributes(telescreen_result: result, telescreen_note: review["note"].presence,
           telescreen_deduction: deduction(review), telescreen_reviewed_at: review["at"])
         news = "telescreen_result" if ship.telescreen_result_changed? || ship.telescreen_deduction_changed?
-      elsif ship.telescreen_result && undecided?(found)
+      elsif ship.telescreen_result # taken back, or no longer something we understand, so it can't be paid on
         ship.assign_attributes(NO_RESULT)
         news = "telescreen_reopened"
       end
@@ -132,9 +138,6 @@ module Telescreen
     return unless RESULTS.include?(result)
     found["state"] == "decided" || (found["state"] == "awaiting_review" && result != "fraud") ? result : nil
   end
-
-  # Still being checked, or there's an open fraud case.
-  def self.undecided?(found) = found["state"] == "pending_rejection" || (found["state"] == "awaiting_review" && found["review"].nil?)
 
   # Anything that isn't a number of hours takes nothing off.
   def self.deduction(review)
@@ -169,7 +172,8 @@ module Telescreen
     return JSON.parse(response.body) if response.is_a?(Net::HTTPSuccess)
     message = message_in(response.body)
     # A bad key or too many requests isn't about this project.
-    raise Refused.new(code, message) if code.between?(400, 499) && ![ 401, 403, 429 ].include?(code)
+    raise Down, "Telescreen won't talk to us (#{code}): #{message}" if [ 401, 403, 429 ].include?(code)
+    raise Refused.new(code, message) if code.between?(400, 499)
     raise Error, "Telescreen answered with an error (#{code}): #{message}"
   rescue JSON::ParserError
     raise Error, "Telescreen sent something unreadable."
@@ -185,11 +189,11 @@ module Telescreen
   def self.perform(uri, request)
     Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { |http| http.request(request) }
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
-    raise Error, "Couldn't reach Telescreen."
+    raise Down, "Couldn't reach Telescreen."
   end
 
   def self.api_key = Rails.application.credentials.dig(:telescreen, :api_key).presence || ENV["TELESCREEN_API_KEY"].presence
 
-  private_class_method :unsent, :finished, :attempt, :send_ship, :payload, :read_result, :result_of, :undecided?, :deduction,
+  private_class_method :unsent, :finished, :attempt, :send_ship, :payload, :read_result, :result_of, :deduction,
     :report_outcome, :find, :request, :message_in, :perform, :api_key
 end

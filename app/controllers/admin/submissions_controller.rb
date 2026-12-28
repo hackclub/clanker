@@ -233,7 +233,7 @@ class Admin::SubmissionsController < ApplicationController
         csv << safe_cells([ submission.repo_url, submission.playable_url, user.first_name, user.last_name, user.email,
                  (project.screenshot.url(expires_in: 7.days) if project.screenshot.attached?), submission.description,
                  user.address_line1, user.address_line2, user.city, user.state, user.country, user.postal_code,
-                 user.birthday, (submission.approved_hours || submission.counted_hours).to_f, (submission.full_justification if submission.approved?),
+                 user.birthday, (submission.unpaid? ? submission.payable_hours : submission.approved_hours || submission.counted_hours).to_f, (submission.full_justification if submission.approved?),
                  (submission.duplicate_reason if submission.approved?), (submission.age_reason if submission.approved?),
                  user.slack_id, submission.plan_info.name, submission.plan_info.price,
                  submission.created_at.iso8601, (submission.reviewed_at&.iso8601 if submission.approved?), submission.paid_at&.iso8601,

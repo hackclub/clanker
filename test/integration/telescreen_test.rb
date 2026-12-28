@@ -167,6 +167,56 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     assert @ship.reload.telescreen_waiting?
     assert_raises(Submission::Refused) { @ship.pay!(by: @admin, hours: 6, note: "", justification: "") }
     assert_equal %w[approved telescreen_sent telescreen_result telescreen_reopened], @ship.events.order(:id).pluck(:action)
+
+    # Neither may a pass stay once it's something else that isn't final, or that we don't know.
+    [ [ "fraud", "awaiting_review" ], [ "maybe", "decided" ], [ "pass", "withdrawn" ] ].each do |result, state|
+      review("pass")
+      Telescreen.sync
+      assert_equal "pass", @ship.reload.telescreen_result
+      review(result, state: state)
+      Telescreen.sync
+      assert @ship.reload.telescreen_waiting?, "#{result}, #{state}"
+    end
+  end
+
+  test "trouble with one project doesn't hold up the others" do
+    approve
+    first = @ship
+    @ship = @maker.projects.create!(name: "Boat", description: "A boat", repo_url: "https://example.com/boat", playable_url: "https://example.com/play",
+      plan: "claude_pro", hackatime_projects: [ "boat" ], tracked_seconds: 6 * 3600, ai_seconds: 0).tap(&:ship!).submissions.first
+    approve
+    Telescreen.sync
+    review("pass")
+    @there[first.reload.telescreen_id] = [ "not a project" ]
+    Telescreen.sync
+    assert_equal "pass", @ship.reload.telescreen_result
+  end
+
+  test "a reviewer can't find out in the queue that their own project is held for fraud" do
+    approve
+    Telescreen.sync
+    review("fraud", state: "decided")
+    Telescreen.sync
+    @maker.update!(reviewer: true)
+    as @maker
+    get "/admin?tab=approved"
+    assert_includes response.body, "Robot"
+    assert_not_includes response.body, "raud"
+    get path
+    assert_response :not_found
+  end
+
+  test "the CSV has the hours after the deduction, and falling under the plan needs a reason" do
+    approve
+    Telescreen.sync
+    review("pass_with_deduction", fields: { "deflateHours" => 3 })
+    Telescreen.sync
+    as @admin
+    get "/admin/submissions.csv?tab=approved"
+    assert_equal "3.0", CSV.parse(response.body, headers: true).first["Override Hours Spent"]
+    pay(hours: "3")
+    assert_response :unprocessable_entity
+    assert_not @ship.reload.paid?
   end
 
   test "results we don't know change nothing" do
@@ -213,11 +263,11 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     assert_equal "t1", @ship.reload.telescreen_id
     assert_nil @ship.telescreen_error
 
-    [ 401, 500 ].each do |code|
-      @refuse[:code] = code
-      assert_raises(Telescreen::Error) { Telescreen.sync }
-      assert_nil @ship.reload.telescreen_error
-    end
+    @refuse[:code] = 401
+    assert_raises(Telescreen::Down) { Telescreen.sync }
+    @refuse[:code] = 500
+    Telescreen.sync
+    assert_nil @ship.reload.telescreen_error
   end
 
   test "deleted there without a result: sent again" do

@@ -70,9 +70,11 @@ class Submission < ApplicationRecord
   # What the final check starts from: the reviewer's hours, minus what the Fraud Squad took off.
   def payable_hours = [ (approved_hours || counted_hours) - telescreen_deduction.to_d, 0.to_d ].max
 
-  # Where an approved ship is, in a few words for the queue and the review page.
-  def approved_label
+  # Where an approved ship is, in a few words for the queue and the review page. A reviewer sees their own
+  # project in the queue too, and must not find out there that it's held for fraud.
+  def approved_label(person)
     return "Paid" if paid?
+    return "Approved" unless reviewable_by?(person)
     return "Approved, but Telescreen found fraud" if telescreen_fraud?
     telescreen_waiting? ? "Approved, waiting for Telescreen" : "Approved, needs the final check"
   end
@@ -262,7 +264,7 @@ class Submission < ApplicationRecord
     written = EVIDENCE.index_with { |key| evidence.fetch(key) { self[key] } }
     refuse "List the specific technical features, like \"OAuth login, REST API, Postgres\"." if written[:technical_features].to_s.length < 20
     # The justification already says what the Fraud Squad took off.
-    deducted = telescreen_deduction && hours == payable_hours && approved_hours == counted_hours && ai_seconds
+    deducted = telescreen_deduction && hours == payable_hours && hours >= minimum_hours && approved_hours == counted_hours && ai_seconds
     if !deducted && (hours != counted_hours || hours < minimum_hours || ai_seconds.nil?) && written[:hours_reason].blank? && note.blank?
       refuse "Say why it's #{hours.to_s("F")} hours (tracked: #{tracked_hours}, counted: #{counted_hours}#{", AI time unknown" if ai_seconds.nil?})."
     end
