@@ -8,7 +8,7 @@
 <% if Clanker.closed? %>
   <p class="flash"><b>Clanker ended on <%= Clanker::DEADLINE.strftime("%B %-d") %>.</b> See what else is on at <a href="https://hackclub.com" target="_blank" rel="noopener">hackclub.com</a>.</p>
 <% elsif !current_user %>
-  <p data-follow-target="button"><%= link_to "Click here to start!", start_path, class: "btn main big" %></p>
+  <div class="start-here" data-follow-target="button"><%= render "signup", text: "Click here to start!", plan: nil %></div>
   <p class="small"><b><%= time_left %></b> Ends <%= Clanker::DEADLINE.strftime("%B %-d") %>. Open to ages 13 to 18.<% if phone? %> Sign up on your phone now, build on a computer later.<% end %></p>
 <% end %>
 
@@ -49,7 +49,7 @@
     <% Plan.by_provider.each do |provider, plans| %>
       <tr><th colspan="3"><%= provider %></th></tr>
       <% plans.each do |plan| %>
-        <tr><td><%= link_to_unless current_user || Clanker.closed?, plan.name, start_path(plan: plan.key) %></td><td class="num">$<%= plan.format_price %></td><td class="num"><%= plan.hours %> hours</td></tr>
+        <tr><td><%= current_user || Clanker.closed? ? plan.name : signup_link(plan.name, plan: plan) %></td><td class="num">$<%= plan.format_price %></td><td class="num"><%= plan.hours %> hours</td></tr>
       <% end %>
     <% end %>
   </table>
@@ -99,7 +99,7 @@
   <%# On phones this follows them down the page. %>
   <div class="signup-bar" data-follow-target="bar">
     <span><b>4 hours = $20 of AI</b><br><span class="small"><%= time_left %></span></span>
-    <%= link_to "Get started", start_path, class: "btn main" %>
+    <%= signup_link "Get started", class: "btn main" %>
   </div>
 <% end %>
 

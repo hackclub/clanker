@@ -11,7 +11,7 @@
       <li>Add your name and birthday. Hack Club is just for teens, so they have to ask.</li>
       <li>Type in the code they email you.</li>
     </ol>
-    <%= render "signup", plan: @plan %>
+    <%= render "signup", text: (in_app_browser ? "Continue in #{real_browser}" : "Create my account"), plan: @plan %>
     <p class="small">Already have one? You'll skip step 2.</p>
   </div>
 </section>

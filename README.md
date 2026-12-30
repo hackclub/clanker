@@ -66,9 +66,9 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 
 ## The home page
 
-One button goes to `/start`, which tells them what Hack Club Auth will ask (email, name, birthday, a code). They choose an
-AI when they name their project. Someone who presses a plan in the table instead has it chosen already: it stays in the
-session and the login link. People who are logged in see their next step instead (`app/models/nudge.rb`).
+One button goes straight to Hack Club Auth. They choose an AI when they name their project. Someone who presses a plan in
+the table instead has it chosen already: it stays in the session and the login link. `/start` is for when a login didn't
+work, or someone has to log in first: it says what Hack Club Auth will ask (email, name, birthday, a code). People who are logged in see their next step instead (`app/models/nudge.rb`).
 
 Most visitors come from Instagram, whose built-in browser loses logins: Hack Club Auth emails a code that only works in
 the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the button opens the phone's real browser

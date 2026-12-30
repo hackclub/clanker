@@ -15,20 +15,24 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_no_match(/\b(3|three) hours/i, response.body)
   end
 
-  test "one button to start, then what signing up asks for" do
+  test "one button goes straight to Hack Club Auth" do
     get "/"
-    assert_select ".home > p a.btn[href='/start']", { count: 1, text: "Click here to start!" }
-    assert_select ".signup-bar a[href='/start']"
-    assert_select "#plans ~ .tablewrap a[href=?]", "/start?plan=claude_max"
+    assert_select ".start-here a.btn[href='/auth/hackclub'][data-turbo=false]", { count: 1, text: "Click here to start!" }
+    assert_select ".signup-bar a[href='/auth/hackclub'][data-turbo=false]"
+    assert_select ".menubar a[href='/auth/hackclub'][data-turbo=false]", "Start"
+    assert_select "#plans ~ .tablewrap a[href=?]", "/auth/hackclub?plan=claude_max"
     assert_select ".nudge", 0
     %w[how plans rules faq].each { |id| assert_select "##{id}", 1, id }
 
+  end
+
+  test "the start page, for a login that didn't work, says what signing up asks for" do
     get "/start?plan=supergrok"
     assert_select "h2", "SuperGrok, nice choice!"
     assert_includes response.body, "6 hours of building"
     assert_select ".signup li", /name and birthday/
     assert_select "a.btn[href=?][data-turbo=false]", "/auth/hackclub?plan=supergrok"
-    get "/start" # say, after a login that didn't work
+    get "/start"
     assert_select "h2", "SuperGrok, nice choice!"
   end
 
@@ -62,7 +66,10 @@ class HomeTest < ActionDispatch::IntegrationTest
   test "inside Instagram and the like it opens the phone's real browser" do
     get "/start?plan=claude_pro", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
     assert_select "a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro", "Continue in Safari"
-    assert_select "a[href=?]", "/auth/hackclub?plan=claude_pro", 1, "there's still a way to stay"
+    assert_select ".signup a[href=?]", "/auth/hackclub?plan=claude_pro", 1, "there's still a way to stay"
+    get "/", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
+    assert_select ".start-here a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram", "Click here to start!"
+    assert_select ".start-here a[href='/auth/hackclub']", "Stay in Instagram"
     get "/start", headers: { "User-Agent" => "#{ANDROID} Instagram 350.0.0 Android" }
     assert_select "a.btn[href=?]", "intent://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro#Intent;scheme=http;end"
     [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
@@ -86,7 +93,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
     travel_to(Time.utc(2027, 1, 16, 13)) { get "/" }
     assert_includes response.body, "Clanker ended on January 15"
-    assert_select ".home a[href^='/start']", 0
+    assert_select ".home a[href*='/auth/hackclub']", 0
     assert_select ".signup-bar", 0
   end
 
@@ -170,6 +177,6 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".nudge h2", title
     assert_select ".nudge p", text if text
     assert_select ".nudge a.btn[href='/projects']", 1
-    assert_select ".home a[href^='/start']", 0
+    assert_select ".home a[href*='/auth/hackclub']", 0
   end
 end

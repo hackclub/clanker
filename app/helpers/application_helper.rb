@@ -38,6 +38,15 @@ module ApplicationHelper
     android? ? "intent://#{rest}#Intent;scheme=#{scheme};end" : "x-safari-#{scheme}://#{rest}"
   end
 
+  # A link straight to Hack Club's login. It emails a code that only works in the browser it was asked for in, and apps
+  # like Instagram can close their built-in browser while someone gets the code. So there it opens their real browser,
+  # which doesn't know the plan or the app, so they're in the link.
+  def signup_link(text, plan: nil, **options)
+    app = in_app_browser
+    url = app ? outside_app_url(login_url(plan: plan&.key, from: app)) : login_path(plan: plan&.key)
+    link_to text, url, rel: "nofollow", data: { turbo: false }, **options
+  end
+
   # Hack Club's "How To Set Up Hackatime", the video Hackatime's own setup shows, and where each part starts in seconds.
   HACKATIME_VIDEO = "https://www.youtube-nocookie.com/embed/grriwsX5mIo"
   HACKATIME_VIDEO_PARTS = { "Windows" => 54, "Mac" => 219, "Linux" => 378, "Codespaces (in your browser)" => 557 }.freeze

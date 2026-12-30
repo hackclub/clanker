@@ -1,9 +1,5 @@
-<%# The sign-up button. Hack Club's login emails a code that only works in the browser it was asked for in, and apps like
-    Instagram can close their built-in browser while someone gets the code. So there it opens their real browser. The plan
-    and the app are in the link because that browser doesn't know either. %>
+<%# The sign-up button, and a way to stay if opening their real browser doesn't work. %>
+<p><%= signup_link text, plan: plan, class: "btn main big" %></p>
 <% if (app = in_app_browser) %>
-  <p><%= link_to "Continue in #{real_browser}", outside_app_url(login_url(plan: plan&.key, from: app)), class: "btn main big", rel: "nofollow", data: { turbo: false } %></p>
-  <p class="small"><%= app %>'s browser can lose your login, so this opens <%= real_browser %>. Not working? <%= link_to "Sign up here instead", login_path(plan: plan&.key), rel: "nofollow", data: { turbo: false } %>.</p>
-<% else %>
-  <p><%= link_to "Create my account", login_path(plan: plan&.key), class: "btn main big", rel: "nofollow", data: { turbo: false } %></p>
+  <p class="small">This opens <%= real_browser %>, because <%= app %> can lose your login. Not working? <%= link_to "Stay in #{app}", login_path(plan: plan&.key), rel: "nofollow", data: { turbo: false } %>.</p>
 <% end %>
