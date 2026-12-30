@@ -1,0 +1,17 @@
+<%# The two parts of shipping that live on their Hack Club account, as checklist items. %>
+<% back = projects_url(refresh: "identity") %>
+<%= ready_item current_user.verified? do %>
+  <% case current_user.verification_status %>
+  <% when "verified" %>
+    An age check
+  <% when "pending" %>
+    An age check (in review, usually takes about a day)
+  <% when "ineligible" %>
+    An age check. Hack Club couldn't verify you. If that's a mistake, <a href="https://hackclub.com/slack">ask in Slack</a>.
+  <% else %>
+    An age check. It can take a day, so <a href="<%= Providers.hack_club_verify_url(back) %>">do it now</a>.
+  <% end %>
+<% end %>
+<%= ready_item current_user.address? do %>
+  A mailing address<% unless current_user.address? %>. <a href="<%= Providers.hack_club_address_url(back) %>">Add it now</a>.<% end %>
+<% end %>

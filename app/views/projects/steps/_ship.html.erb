@@ -1,4 +1,8 @@
 <p><b>You hit <%= project.hours %> hours!</b> Add your repo, a link and a screenshot, then send it in for review.</p>
+<% unless current_user.verified? && current_user.address? %>
+  <p><b>You'll also need:</b></p>
+  <ul class="ready"><%= render "projects/account_items" %></ul>
+<% end %>
 <div class="row">
   <%# Can lead to Hack Club Auth, and Turbo can't follow a redirect to another site. %>
   <%= link_to "Ship it!", ship_project_path(project), class: "btn main", data: { turbo: false } %>

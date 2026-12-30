@@ -64,6 +64,85 @@ class ProjectsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "leaving the ship page for the age check or the address saves it first" do
+    @maker.update!(hca_token: "token", birthday: 16.years.ago.to_date.iso8601)
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600)
+    path = "/projects/#{project.id}/ship"
+    with_identity do
+      get path
+      assert_select "form button[formnovalidate][name=then]" do |buttons|
+        assert_equal %w[stay verify address later], buttons.map { |button| button["value"] }, "Enter presses the first one, which has to be harmless"
+      end
+      assert_select "form input[type=submit][disabled]"
+
+      back = CGI.escape("http://www.example.com#{path}")
+      post path, params: { then: "verify", project: { description: "A robot", repo_url: "", playable_url: "", screenshot: png } }
+      assert_redirected_to "https://auth.hackclub.com/portal/verify?return_to=#{back}"
+      assert_equal "A robot", project.reload.description
+      assert project.screenshot.attached?
+
+      post path, params: { then: "address", project: { description: "A robot", repo_url: "https://github.com/maker/robot" } }
+      assert_redirected_to "https://auth.hackclub.com/portal/address?return_to=#{back}"
+      assert project.reload.screenshot.attached?, "not picking one again keeps the old one"
+
+      get path
+      assert_select "textarea", "A robot"
+      assert_select "[name='project[repo_url]'][value='https://github.com/maker/robot']"
+
+      post path, params: { then: "later", project: { description: "A robot that sings" } }
+      assert_redirected_to "/projects"
+      post path, params: { then: "https://evil.example", project: { description: "A robot that sings" } }
+      assert_redirected_to path
+      assert_equal [ "A robot that sings", nil ], [ project.reload.description, project.shipped_at ]
+    end
+  end
+
+  test "a link that can't be saved is shown again instead of being lost" do
+    @maker.update!(hca_token: "token")
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600)
+    post "/projects/#{project.id}/ship", params: { then: "verify", project: { description: "A robot", repo_url: "my repo" } }
+    assert_response :unprocessable_entity
+    assert_select ".errors li", /Repo link must be a link/
+    assert_select "textarea", "A robot"
+    assert_select "[name='project[repo_url]'][value='my repo']"
+    assert_select "button[value=verify]"
+  end
+
+  test "a refused ship keeps what was filled in, and a shipped project can't be changed this way" do
+    @maker.update!(hca_token: "token")
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600)
+    path = "/projects/#{project.id}/ship"
+    with_identity { post path, params: { project: { description: "A robot", screenshot: png } } }
+    assert_response :unprocessable_entity
+    assert_not project.reload.shipped?
+    assert_equal "A robot", project.description
+    assert project.screenshot.attached?
+
+    project.update!(shipped_at: Time.current)
+    post path, params: { then: "stay", project: { description: "Something else" } }
+    assert_redirected_to "/projects"
+    assert_equal "A robot", project.reload.description
+  end
+
+  test "a picture that's too big gets a readable answer" do
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro")
+    get "/projects/#{project.id}/edit"
+    assert_select "form[data-turbo=false] input[type=file]", 1, "Turbo would hide the answer below"
+    assert_select "[data-controller=screenshot][data-screenshot-max-value='#{5.megabytes}']" do
+      assert_select "input[type=file][data-action='screenshot#check'][data-screenshot-target=input]"
+      assert_select "[role=alert][data-screenshot-target=problem]", ""
+    end
+
+    patch "/projects/#{project.id}", params: { project: { screenshot: png(6.megabytes) } }
+    assert_response :unprocessable_entity
+    assert_select ".errors li", /must be 5 MB or smaller/
+
+    patch "/projects/#{project.id}", params: { project: { screenshot: png(9.megabytes) } }
+    assert_response 413
+    assert_equal "text/html", response.media_type
+    assert_select "h1", "That picture is too big"
+  end
+
   test "linking Hackatime leads straight to the first project" do
     link = lambda do
       client = Object.new
@@ -86,6 +165,10 @@ class ProjectsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def png(size = 8)
+    Rack::Test::UploadedFile.new(StringIO.new("\x89PNG\r\n\x1A\n".b.ljust(size, "\0")), "image/png", original_filename: "robot.png")
+  end
 
   # Hack Club Auth can't be reached in tests, so the person's saved details are used.
   def with_identity

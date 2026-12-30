@@ -1,7 +1,10 @@
-<%= form.label :screenshot do %>Screenshot (needed before you ship)
-  <%= form.file_field :screenshot, accept: Project::SCREENSHOT_TYPES.join(",") %>
+<%= tag.div data: { controller: "screenshot", screenshot_max_value: Project::SCREENSHOT_MAX, screenshot_types_value: Project::SCREENSHOT_TYPES } do %>
+  <%= form.label :screenshot do %>Screenshot (needed before you ship)
+    <%= form.file_field :screenshot, accept: Project::SCREENSHOT_TYPES.join(","), data: { screenshot_target: "input", action: "screenshot#check" } %>
+  <% end %>
+  <p class="errors" role="alert" data-screenshot-target="problem"></p>
+  <p class="hint">A picture of it running, or a photo if it's hardware. PNG, JPEG or WebP, up to 5 MB. No GIFs or videos.</p>
 <% end %>
-<p class="hint">A picture of it running, or a photo if it's hardware. PNG, JPEG or WebP, up to 5 MB. No GIFs or videos.</p>
 <% if project.screenshot.attached? && project.screenshot.persisted? %>
   <p class="hint">Current screenshot:</p>
   <%= image_tag screenshot_project_path(project), alt: "Current screenshot of #{project.name}", class: "shot" %>

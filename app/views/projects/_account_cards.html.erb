@@ -1,0 +1,23 @@
+<%# Whatever their Hack Club account still needs before they can ship. Worth doing early: the age check can take a day. %>
+<% back = projects_url(refresh: "identity") %>
+<% case current_user.verification_status %>
+<% when "verified", "ineligible" %>
+<% when "pending" %>
+  <div class="project">
+    <h3>Age check in review</h3>
+    <p>This usually takes about a day. You'll get an email when it's done, and you can keep going until then.</p>
+  </div>
+<% else %>
+  <div class="project">
+    <h3>Get your age check done</h3>
+    <p>Hack Club programs are for teens, so you'll need a school or government ID. It can take a day to come back, so it's worth doing now.</p>
+    <p><a class="btn" href="<%= Providers.hack_club_verify_url(back) %>"><b>Start the age check</b></a></p>
+  </div>
+<% end %>
+<% unless current_user.address? || current_user.verification_status == "ineligible" %>
+  <div class="project">
+    <h3>Add your mailing address</h3>
+    <p>You need one to ship a project. You only do this once for all Hack Club programs.</p>
+    <p><a class="btn" href="<%= Providers.hack_club_address_url(back) %>"><b>Add your address</b></a></p>
+  </div>
+<% end %>

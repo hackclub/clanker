@@ -86,7 +86,7 @@ current step is open. Naming comes first because it works on a phone. Setting up
 goes through its editor setup (`hackatime.hackclub.com/setup`) before it sends them back.
 
 So on a phone, the steps that need a computer are replaced by one screen (`app/views/projects/_handoff.html.erb`) for
-sending themselves a link to `/continue`, and for doing the age check. Visits to `/continue` in PostHog show how many
+sending themselves a link to `/continue`, and for doing the age check and address. Visits to `/continue` in PostHog show how many
 people make it to their computer. To see it on yours, use the phone view in your browser's developer tools and reload.
 
 PostHog gets `project_created`, `hackatime_linked`, `hackatime_project_picked` (the first pick, when it wasn't made
@@ -107,10 +107,12 @@ reported for them are still the counted ones.
 
 To ship, a project needs its hours, a description, a link where anyone can try it and a screenshot. The
 person's name, birthday, address and age check come from their Hack Club Auth account, never from a form
-here; if something is missing, the ship page sends them to Hack Club Auth's portal and back. Birthday and
+here; if something is missing, the ship page saves what they've typed, then sends them to Hack Club Auth's portal and
+back. The projects page also asks for the age check and address early, since the check can take a day. Birthday and
 address are encrypted in the database.
 
-Screenshots are stored on local disk in development and on Cloudflare R2 in production.
+Screenshots are stored on local disk in development and on Cloudflare R2 in production. The page checks their size and
+type as soon as one is picked (`screenshot_controller.js`); the server checks again.
 
 ## Reviewing
 

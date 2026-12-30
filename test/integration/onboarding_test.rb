@@ -66,13 +66,19 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_step 2, "Set up Hackatime"
   end
 
-  test "a phone only asks for the age check when it's still needed" do
+  ADDRESS = { address_line1: "15 Falls Road", city: "Shelburne", postal_code: "05482", country: "US" }.freeze
+
+  test "a phone only asks for the age check and address when they're still needed" do
     make_project
     { "needs_submission" => 1, "pending" => 0, "verified" => 0, "ineligible" => 0 }.each do |status, links|
       @maker.update!(verification_status: status)
       get "/projects", headers: PHONE
       assert_select "a[href^='https://auth.hackclub.com/portal/verify']", links, status
+      assert_select "a[href^='https://auth.hackclub.com/portal/address']", (status == "ineligible" ? 0 : 1), status
     end
+    @maker.update!(verification_status: "needs_submission", **ADDRESS)
+    get "/projects", headers: PHONE
+    assert_select "a[href^='https://auth.hackclub.com/portal/address']", 0
   end
 
   test "a phone with Hackatime linked can still pick a project, and see its hours" do
@@ -145,9 +151,29 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_equal [ "A public repo with a README" ], css_select(".ready li.done span:last-child").map { |item| item.text.strip }
     assert_select ".ready a[href^='https://auth.hackclub.com/portal/verify']"
 
-    @maker.update!(verification_status: "verified")
+    assert_select ".ready a[href^='https://auth.hackclub.com/portal/address']"
+
+    @maker.update!(verification_status: "verified", **ADDRESS)
     get "/projects"
-    assert_select ".ready a[href^='https://auth.hackclub.com/portal/verify']", 0
+    assert_select ".ready li.done", 3
+    assert_select "a[href^='https://auth.hackclub.com/portal/']", 0
+  end
+
+  test "the age check and address are asked for wherever a project can still ship" do
+    link_hackatime
+    project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, ai_seconds: 0, synced_at: Time.current)
+    asks = lambda do |count, message|
+      get "/projects"
+      %w[verify address].each { |page| assert_select "a[href^='https://auth.hackclub.com/portal/#{page}']", count, "#{message}: #{page}" }
+    end
+    asks.(1, "ready to ship")
+    second = make_project
+    asks.(1, "two projects")
+    [ project, second ].each { |shipped| shipped.update!(shipped_at: Time.current) }
+    asks.(0, "all shipped")
+    second.update!(shipped_at: nil)
+    @maker.update!(verification_status: "verified", **ADDRESS)
+    asks.(0, "nothing missing")
   end
 
   test "coming back from the age check asks Hack Club Auth for the result" do

@@ -161,6 +161,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 a.btn:visited { color: #000; }
 .flash { border: 2px solid #000; background: #ffffcc; padding: 8px 12px; max-width: 780px; }
 .errors { color: #a00000; }
+.errors:empty { display: none; }
 .project { border: 2px solid; border-color: var(--chrome) var(--lo) var(--lo) var(--chrome); padding: 14px 18px; max-width: 780px; }
 .project > * { margin: 0 0 10px; }
 .project > *:last-child { margin-bottom: 0; }
@@ -229,6 +230,7 @@ label.check input { width: auto; display: inline; margin-right: 6px; }
 a.btn.big { color: #fff; }
 .btn.big:hover { background: #0000b0; }
 .btn.big:focus-visible { outline-color: #fff; }
+.btn:disabled { color: #808080; text-shadow: 1px 1px #fff; cursor: not-allowed; }
 .video { display: block; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; background: #000; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); }
 .help { max-width: 780px; }
 .help summary { cursor: pointer; color: var(--link); text-decoration: underline; }

@@ -68,16 +68,17 @@ class ProjectsController < ApplicationController
   # The last step: project details, plus a check that the person's Hack Club account has
   # the name, birthday and address every YSWS submission needs.
   def ship_form
-    return unless shippable?
-    current_user.valid?(:ship)
-    @identity_problems = current_user.errors.full_messages
-    current_user.errors.clear
+    check_identity if shippable?
   end
 
+  # Whatever is filled in gets saved, shipped or not: the age check and the address are on another site,
+  # and going there used to lose it.
   def ship
+    return save_and_go if params[:then].present?
     return unless shippable?
 
     @project.assign_attributes(ship_project_params)
+    @project.save
     project_ok = @project.valid?(:ship)
     user_ok = current_user.valid?(:ship)
 
@@ -90,8 +91,7 @@ class ProjectsController < ApplicationController
       PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
       redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it. Check your projects page for the result."
     else
-      @identity_problems = current_user.errors.full_messages
-      current_user.errors.clear
+      check_identity
       render :ship_form, status: :unprocessable_entity
     end
   rescue ActiveRecord::RecordNotUnique # pressed twice
@@ -124,6 +124,28 @@ class ProjectsController < ApplicationController
   def refuse_if_shipped
     return redirect_to(projects_path, alert: "That project was rejected for good, so it can't be changed or shipped.") if @project.rejected_for_good?
     redirect_to projects_path, alert: "That project is already shipped, so it can't be changed." if @project.shipped?
+  end
+
+  # The ship page's other buttons: save it half-finished, then go where the button says.
+  def save_and_go
+    if @project.update(ship_project_params)
+      case params[:then]
+      when "verify" then redirect_to Providers.hack_club_verify_url(ship_project_url(@project)), allow_other_host: true
+      when "address" then redirect_to Providers.hack_club_address_url(ship_project_url(@project)), allow_other_host: true
+      when "later" then redirect_to projects_path, notice: "Saved. Ship it whenever you're ready."
+      else redirect_to ship_project_path(@project), notice: "Saved."
+      end
+    else
+      check_identity
+      render :ship_form, status: :unprocessable_entity
+    end
+  end
+
+  # What their Hack Club account is still missing.
+  def check_identity
+    current_user.valid?(:ship)
+    @identity_problems = current_user.errors.full_messages
+    current_user.errors.clear
   end
 
   # Re-checks the hours with Hackatime, then explains what's missing if the project can't ship yet.
