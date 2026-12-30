@@ -68,31 +68,21 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".start-here form", /save your email/
 
     2.times { post "/start", params: { email: " New@Example.com ", teen: "1" } }
-    get "/start/rules?plan=supergrok"
-    assert_equal [ [ "new@example.com", "supergrok" ] ], Signup.pluck(:email, :plan)
-    assert_no_match(/example/, Signup.connection.select_value("SELECT email FROM signups"))
+    assert_equal [ "new@example.com" ], Email.pluck(:address)
+    assert_equal 1, Email.without_account.size
+    assert_no_match(/example/, Email.connection.select_value("SELECT address FROM emails"))
 
-    sign_up
-    assert_equal [ "new@example.com" ], Signup.pluck(:email)
-    assert_empty Signup.unfinished
+    sign_up(email: "New@Example.com")
+    assert_equal [ "new@example.com" ], Email.pluck(:address)
+    assert_empty Email.without_account
 
-    travel_to(1.year.from_now) { Signup.remember("newer@example.com") }
-    assert_equal 2, Signup.count
-    assert_equal [ "newer@example.com" ], Signup.unfinished.pluck(:email)
-
+    travel_to(1.year.from_now) { Email.remember("newer@example.com") }
+    assert_equal 2, Email.count
     User.last.update!(admin: true)
     get "/admin/users"
     assert_select "details", /never logged in \(1\)/
     assert_select "details li", 1
     assert_select "details li", /newer@example\.com/
-  end
-
-  test "logging in with a different email than the one typed finishes that one too" do
-    post "/start", params: { email: "typo@example.com", teen: "1" }
-    Signup.remember("real@example.com")
-    sign_up(email: "Real@example.com")
-    assert_empty Signup.unfinished
-    assert_equal 2, Signup.count
   end
 
   test "no email is saved without the age box, or when we already know them" do
@@ -104,7 +94,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/start"
     User.create!(hca_id: "old", email: "old@example.com")
     post "/start", params: { email: "old@example.com", teen: "1" }
-    assert_empty Signup.all
+    assert_empty Email.all
   end
 
   test "PostHog can follow one person from typing their email to being logged in, without hearing the email" do

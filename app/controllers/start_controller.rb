@@ -1,5 +1,5 @@
 # Signing up: their email, the AI they want, the rules, and then Hack Club Auth, which gets the email so they don't type
-# it twice. The email is saved (Signup), so we can remind people who stop halfway.
+# it twice. The email is saved (Email), so we can remind people who stop halfway.
 class StartController < ApplicationController
   rate_limit to: 20, within: 1.minute, only: :create, with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
 
@@ -29,7 +29,7 @@ class StartController < ApplicationController
     if known # they've seen all this
       redirect_to login_path
     else
-      Signup.remember(email, plan: session[:plan])
+      Email.remember(email)
       redirect_to picked_plan ? start_rules_path : start_prize_path
     end
   end
@@ -38,7 +38,6 @@ class StartController < ApplicationController
   end
 
   def rules
-    Signup.where(email: session[:email]).update_all(plan: session[:plan]) if session[:plan]
     capture_event("signup_rules_viewed", { picked_plan: session[:plan] }.compact)
   end
 end

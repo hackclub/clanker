@@ -12,7 +12,7 @@ class Admin::UsersController < ApplicationController
     @stuck = User.where("welcome_survey->>'stuck' <> ''")
     @users = @users.merge(@stuck) if params[:stuck] == "1"
     @total = User.count
-    @signups = Signup.unfinished.order(updated_at: :desc)
+    @emails = Email.without_account
   end
 
   # Ends every login this person has, on every device.

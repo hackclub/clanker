@@ -42,6 +42,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "emails", force: :cascade do |t|
+    t.text "address", null: false
+    t.datetime "created_at", null: false
+    t.index ["address"], name: "index_emails_on_address", unique: true
+  end
+
   create_table "projects", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "name"
@@ -80,15 +86,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.datetime "created_at", null: false
     t.index ["submission_id"], name: "index_review_events_on_submission_id"
     t.index ["user_id"], name: "index_review_events_on_user_id"
-  end
-
-  create_table "signups", force: :cascade do |t|
-    t.text "email", null: false
-    t.string "plan"
-    t.datetime "finished_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["email"], name: "index_signups_on_email", unique: true
   end
 
   create_table "solid_cache_entries", force: :cascade do |t|
