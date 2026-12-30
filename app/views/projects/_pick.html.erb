@@ -1,0 +1,18 @@
+<%# Hackatime names projects after their folder. One press picks one; more can be added on the edit page. %>
+<% if @pickable.present? %>
+  <p>Hackatime is tracking your code! Which one is <b><%= project.name %></b>?</p>
+  <div class="row">
+    <% @pickable.first(8).each do |name, seconds| %>
+      <%= button_to project_path(project), method: :patch, params: { project: { hackatime_projects: [ name ] } }, class: "btn" do %><%= name %> &nbsp;<span class="small">(<%= duration(seconds) %>)</span><% end %>
+    <% end %>
+  </div>
+  <p class="hint">These are the folders you've coded in. Don't see yours? Code for a minute, then <%= link_to "check again", projects_path %>. You can also <%= link_to "pick more than one", edit_project_path(project) %>.</p>
+<% else %>
+  <ol>
+    <li>On your computer, make a folder for <b><%= project.name %></b> and open it in your code editor.</li>
+    <li>Create a file and start typing. A README is fine.</li>
+    <li>After a minute or two, check here.</li>
+  </ol>
+  <p><%= link_to "Check for my project", projects_path, class: "btn main" %></p>
+  <p class="hint"><% if @pickable.nil? %>We couldn't reach Hackatime. Try again in a minute.<% else %>Nothing from Hackatime yet. If it's been a few minutes, <a href="https://hackatime.hackclub.com/setup" target="_blank" rel="noopener">redo the editor setup</a> or <a href="https://hackclub.com/slack">ask in Slack</a>.<% end %></p>
+<% end %>

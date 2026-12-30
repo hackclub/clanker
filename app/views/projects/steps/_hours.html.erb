@@ -1,0 +1,28 @@
+<%= render "projects/hours", project: project %>
+<p class="hint">AI coding time counts for a third, so 6 hours of it is 2 here.</p>
+<%= button_to "Refresh hours", sync_projects_path, class: "btn" %>
+
+<p style="margin-top: 20px"><b>To ship, you'll also need:</b></p>
+<ul class="ready">
+  <%= ready_item project.repo_url.present? do %>A public repo with a README<% end %>
+  <%= ready_item project.playable_url.present? do %>A link where people can try it<% end %>
+  <%= ready_item project.description.present? do %>A short description<% end %>
+  <%= ready_item project.screenshot.attached? do %>A screenshot<% end %>
+  <%= ready_item current_user.verified? do %>
+    <% case current_user.verification_status %>
+    <% when "verified" %>
+      An age check
+    <% when "pending" %>
+      An age check (in review, usually takes about a day)
+    <% when "ineligible" %>
+      An age check. Hack Club couldn't verify you. If that's a mistake, <a href="https://hackclub.com/slack">ask in Slack</a>.
+    <% else %>
+      An age check. It can take a day, so <a href="<%= Providers.hack_club_verify_url(projects_url(refresh: "identity")) %>">do it now</a>.
+    <% end %>
+  <% end %>
+</ul>
+<div class="row">
+  <%= link_to "Add project details", edit_project_path(project), class: "btn main" %>
+  <% if test_ship? %><%= link_to "Test ship (dev only, skips the hours)", ship_project_path(project), class: "btn" %><% end %>
+</div>
+<%= render "projects/words" %>

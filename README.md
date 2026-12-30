@@ -13,6 +13,21 @@ bin/setup            # installs gems, prepares the database, starts the server
 
 In development, `/dev_login` logs you in without OAuth, and projects get a "Test ship" button that skips the hours.
 
+## JavaScript
+
+Standard Rails: import maps, Turbo and Stimulus, with no build step and no inline scripts. Controllers are in
+`app/javascript/controllers`. Three things to keep in mind:
+
+- Links and forms that end up on another site (logging in, linking Hackatime, shipping) need `data: { turbo: false }`.
+- The review page skips Turbo Drive, so the browser can ask before losing typed text.
+- Admin pages are never recorded by PostHog. The `session-recording` tag in the layout makes Turbo load the whole page
+  again between admin and everything else, so keep it.
+
+## PostHog
+
+Only production sends anything to PostHog, even if `.env` has the key. People are identified there by their database ID,
+so your local users would overwrite the real people with the same IDs.
+
 ## Credentials
 
 Everything secret lives in Rails credentials (no `.env`), except the production database, which comes
@@ -48,6 +63,33 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
    The Hack Club Auth one also makes the age and address portals return to the site.
 3. Set `RAILS_MASTER_KEY` on the host and deploy the `Dockerfile`. The container runs `db:prepare` on start.
 4. Make yourself an admin (see Reviewing).
+
+## The home page
+
+One button goes to `/start`, which tells them what Hack Club Auth will ask (email, name, birthday, a code). They choose an
+AI when they name their project. Someone who presses a plan in the table instead has it chosen already: it stays in the
+session and the login link. People who are logged in see their next step instead (`app/models/nudge.rb`).
+
+Most visitors come from Instagram, whose built-in browser loses logins: Hack Club Auth emails a code that only works in
+the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the button opens the phone's real browser
+(`outside_app_url` in `app/helpers/application_helper.rb`).
+
+PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
+they switched browsers). Compare its count with how many people pressed the button inside the app.
+
+## The first project
+
+Until someone ships or makes a second project, `/projects` is a five-step guide (`app/models/onboarding.rb`, with a view
+per step in `app/views/projects/steps`): name it, set up Hackatime, start coding, reach the hours, ship. Only the
+current step is open. Naming comes first because it works on a phone. Setting up Hackatime doesn't: someone new to it
+goes through its editor setup (`hackatime.hackclub.com/setup`) before it sends them back.
+
+So on a phone, the steps that need a computer are replaced by one screen (`app/views/projects/_handoff.html.erb`) for
+sending themselves a link to `/continue`, and for doing the age check. Visits to `/continue` in PostHog show how many
+people make it to their computer. To see it on yours, use the phone view in your browser's developer tools and reload.
+
+PostHog gets `project_created`, `hackatime_linked`, `hackatime_project_picked` (the first pick, when it wasn't made
+while creating the project) and `project_shipped`, so you can see where people stop.
 
 ## How hours are counted
 

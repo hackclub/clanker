@@ -8,20 +8,26 @@ class ProjectsController < ApplicationController
 
   def index
     @projects = current_user.projects.includes(:submissions).with_attached_screenshot.order(created_at: :desc)
+    refresh_identity if params[:refresh] == "identity" # back from Hack Club Auth's age check
     sync_projects(@projects) if @projects.any? { |project| stale?(project) }
+    @pickable = pickable_hackatime_projects
+    @onboarding = Onboarding.for(current_user, @projects)
+    # On a phone there's nothing left to do once a step needs a computer, unless Hackatime already has something to pick.
+    @handoff = @onboarding&.needs_computer? && @pickable.blank? && phone? && params[:steps] != "all"
   end
 
   def new
-    @project = current_user.projects.new(plan: Plan.keys.first)
+    @project = current_user.projects.new(plan: picked_plan&.key || Plan.keys.first)
   end
 
   def create
     @project = current_user.projects.new(project_params)
     @project.apply_totals(@totals, ai: fetch_ai(@project))
     if @project.save
+      session.delete(:plan)
       capture_event("project_created", { project_id: @project.id, plan: @project.plan,
         hackatime_project_count: @project.hackatime_projects.size })
-      redirect_to projects_path, notice: "Project created. Go build!"
+      redirect_to projects_path, notice: "Project created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -36,10 +42,14 @@ class ProjectsController < ApplicationController
   end
 
   def update
+    first_pick = @project.hackatime_projects.empty?
     @project.assign_attributes(project_params)
     @project.apply_totals(@totals, ai: fetch_ai(@project))
+    first_pick &&= @project.hackatime_projects.any?
     if @project.save
-      redirect_to projects_path, notice: "Project saved."
+      capture_event("hackatime_project_picked", { project_id: @project.id, plan: @project.plan,
+        hackatime_project_count: @project.hackatime_projects.size }) if first_pick
+      redirect_to projects_path, notice: (first_pick ? "Your hours are being counted now." : "Project saved.")
     else
       render :edit, status: :unprocessable_entity
     end
@@ -148,7 +158,7 @@ class ProjectsController < ApplicationController
   end
 
   def ship_project_params
-    params.expect(project: [ :description, :playable_url, :screenshot ])
+    params.expect(project: [ :description, :repo_url, :playable_url, :screenshot ])
   end
 
   # Pull the latest name, birthday and address from Hack Club Auth, so fixes made there show up here.
@@ -172,8 +182,21 @@ class ProjectsController < ApplicationController
     @hackatime_names = @totals.keys
   end
 
+  # For projects that don't count any hours yet: what Hackatime has seen, most time first, as [ name, seconds ].
+  # Leaves out what already counts toward another project. nil if there's nothing to pick for, or no answer.
+  def pickable_hackatime_projects
+    return if @projects.none? { |project| !project.shipped? && !project.rejected_for_good? && project.hackatime_projects.empty? }
+    fetch_stats&.except(*@projects.flat_map(&:hackatime_projects))&.sort_by { |_, seconds| -seconds }
+  end
+
   # Returns { "project name" => seconds since the start date }, or nil if Hackatime can't be reached.
+  # Asks at most once per request.
   def fetch_stats
+    return @stats if defined?(@stats)
+    @stats = load_stats
+  end
+
+  def load_stats
     return nil unless current_user.hackatime_connected?
     stats = Providers.hackatime_stats(current_user)
     current_user.update(hackatime_trust_level: stats[:trust_level]) if stats[:trust_level] != current_user.hackatime_trust_level

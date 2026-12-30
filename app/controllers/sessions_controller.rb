@@ -2,6 +2,9 @@ class SessionsController < ApplicationController
   rate_limit to: 20, within: 1.minute, only: [ :new, :callback ], with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
 
   def new
+    session[:plan] = params[:plan] if Plan.keys.include?(params[:plan])
+    # The app they came from, if any. The link says so when it opened their real browser, which can't tell.
+    session[:from_app] = ApplicationHelper::IN_APP_BROWSERS.key?(params[:from]) ? params[:from] : helpers.in_app_browser
     redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state),
       allow_other_host: true
   rescue OauthClient::NotConfigured
@@ -21,11 +24,14 @@ class SessionsController < ApplicationController
     user.hca_token = token
     user.save!
 
+    plan, from_app = session[:plan], session[:from_app] # logging in starts a new session
     log_in(user)
+    session[:plan] = plan if plan
     identify_in_posthog(user)
-    capture_event("user_logged_in", { is_new_user: is_new_user }, user: user)
+    capture_event("user_logged_in", { is_new_user: is_new_user, picked_plan: plan, from_app: from_app,
+      left_app: (helpers.in_app_browser.nil? if from_app) }.compact, user: user)
     PostHogLogs.info("user logged in", is_new_user: is_new_user, posthogDistinctId: user.posthog_distinct_id)
-    redirect_to projects_path
+    redirect_to projects_path, notice: ("You're in! That was the boring part." if is_new_user)
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
     redirect_to start_path, alert: "Hack Club login didn't work. Try again."

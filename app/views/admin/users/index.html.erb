@@ -35,7 +35,7 @@
           <li>
             <b><%= project.name %></b> for <%= project.plan_info.name %>: <%= project.hours %> of <%= project.hours_needed %> hours,
             <%= project.fulfilled? ? "paid" : project.rejected_for_good? ? "rejected for good" : project.approved? ? "approved" : project.shipped? ? "waiting for review" : "not shipped" %>
-            (<%= link_to "repo", project.repo_url, rel: "noopener nofollow", target: "_blank" %>)
+            <% if project.repo_url.present? %>(<%= link_to "repo", project.repo_url, rel: "noopener nofollow", target: "_blank" %>)<% end %>
           </li>
         <% end %>
       </ul>

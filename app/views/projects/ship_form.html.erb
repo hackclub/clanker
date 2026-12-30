@@ -4,13 +4,16 @@
 <% unless @project.ready? %><p class="flash"><b>Test ship:</b> this project doesn't have its hours yet. This only works in development.</p><% end %>
 <p>Hours: <b><%= @project.hours %></b> of <b><%= @project.hours_needed %></b>. Last step.</p>
 
-<%= form_with url: ship_project_path(@project), method: :post, multipart: true do |form| %>
+<%= form_with url: ship_project_path(@project), method: :post, multipart: true, data: { turbo: false } do |form| %>
   <%= render "errors", records: [ @project ] %>
 
   <p><b>The project</b></p>
   <%= fields_for :project, @project do |project_form| %>
     <%= project_form.label :description do %>What is it?
       <%= project_form.text_area :description, rows: 3, required: true %>
+    <% end %>
+    <%= project_form.label :repo_url do %>Repo link (public, open source, with a README)
+      <%= project_form.text_field :repo_url, required: true, placeholder: "https://github.com/you/project", inputmode: "url" %>
     <% end %>
     <%= project_form.label :playable_url do %>Link where anyone can try it
       <%= project_form.text_field :playable_url, required: true, placeholder: "https://", inputmode: "url" %>
@@ -23,7 +26,7 @@
   <p><b>You</b> (from your Hack Club account)</p>
   <p class="hint">Why we ask: Hack Club is a nonprofit and its programs are only for teenagers (18 and under), so we have to check your age before we can give you anything. Your name and mailing address are required on every Hack Club submission. We don't sell or share any of it, and you only do this once for all Hack Club programs.</p>
   <% if @identity_stale %>
-    <p class="flash">Couldn't reach Hack Club Auth just now, so this may be out of date. If it looks wrong, <%= link_to "log in again", login_path %>.</p>
+    <p class="flash">Couldn't reach Hack Club Auth just now, so this may be out of date. If it looks wrong, <%= link_to "log in again", login_path, data: { turbo: false } %>.</p>
   <% end %>
   <p class="ph-no-capture"><%# keeps name, address and birthday out of PostHog session replays %>
     <%= [ current_user.first_name, current_user.last_name ].compact_blank.join(" ").presence || "[no name]" %><br>
@@ -55,7 +58,7 @@
     <ul class="errors" role="alert">
       <% other_problems.each do |problem| %><li><%= problem %></li><% end %>
     </ul>
-    <p>Fix that on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then <%= link_to "reload this page", ship_project_path(@project) %>.</p>
+    <p>Fix that on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then <%= link_to "reload this page", ship_project_path(@project), data: { turbo: false } %>.</p>
   <% elsif @identity_problems.blank? %>
     <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then reload this page.</p>
   <% end %>

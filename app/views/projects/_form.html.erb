@@ -5,22 +5,26 @@
     <%= form.text_field :name, required: true, maxlength: 80 %>
   <% end %>
 
-  <%= form.label :repo_url do %>Repo link (public, open source, with a README)
-    <%= form.text_field :repo_url, required: true, placeholder: "https://github.com/you/project", inputmode: "url" %>
-  <% end %>
+  <%# A new project only needs a name and a plan. The rest is for when there's something to show. %>
+  <% unless project.new_record? %>
+    <%= form.label :repo_url do %>Repo link: public, open source, with a README (needed before you ship)
+      <%= form.text_field :repo_url, placeholder: "https://github.com/you/project", inputmode: "url" %>
+    <% end %>
 
-  <%= form.label :description do %>What is it? (needed before you ship)
-    <%= form.text_area :description, rows: 3 %>
-  <% end %>
+    <%= form.label :description do %>What is it? (needed before you ship)
+      <%= form.text_area :description, rows: 3 %>
+    <% end %>
 
-  <%= form.label :playable_url do %>Link where anyone can try it (needed before you ship)
-    <%= form.text_field :playable_url, placeholder: "https://", inputmode: "url" %>
-  <% end %>
+    <%= form.label :playable_url do %>Link where anyone can try it (needed before you ship)
+      <%= form.text_field :playable_url, placeholder: "https://", inputmode: "url" %>
+    <% end %>
 
-  <%= render "screenshot_field", form: form, project: project %>
+    <%= render "screenshot_field", form: form, project: project %>
+    <%= render "words" %>
+  <% end %>
 
   <%= form.label :plan do %>Which AI plan are you going for?
-    <%= form.select :plan, grouped_options_for_select(Plan.by_provider.transform_values { |plans| plans.map { |plan| [ plan.label, plan.key ] } }, project.plan) %>
+    <%= render "plan_select", form: form, plan: project.plan %>
   <% end %>
 
   <% if current_user.hackatime_connected? %>
@@ -34,11 +38,11 @@
           <% if @totals && @totals[name] %><span class="small">(<%= (@totals[name] / 3600.0).floor(1) %> h)</span><% end %>
         </label>
       <% end %>
-      <% if (names | project.hackatime_projects).empty? %><p class="small">Nothing to pick yet.</p><% end %>
+      <% if (names | project.hackatime_projects).empty? %><p class="small"><b>Nothing here yet, and that's fine.</b> Create your project, start coding, then come back and pick it.</p><% end %>
     </fieldset>
-    <p class="hint">Only projects you've coded in since <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> are listed. Not there? Code in it for a minute so Hackatime sees it, then reload this page.</p>
+    <p class="hint">Only projects you've coded in since <%= Clanker::START_DATE.strftime("%B %-d, %Y") %> are listed. Not there? Code in it for a minute so Hackatime sees it. You can pick it later.</p>
   <% else %>
-    <p class="hint">Link Hackatime from your projects page to pick which Hackatime project counts.</p>
+    <p class="hint">You can link Hackatime after this, from your projects page. Hours only count once it's set up.</p>
   <% end %>
 
   <div class="row">

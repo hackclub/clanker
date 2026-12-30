@@ -4,16 +4,13 @@
 # and attach it with Rails.logger.broadcast_to(...) — deliberately not done here.
 #
 # Needs the gems opentelemetry-sdk, opentelemetry-logs-sdk and opentelemetry-exporter-otlp-logs.
-# Without them, or without POSTHOG_PROJECT_TOKEN, every call is a silent no-op and boot is unaffected.
+# Without them, or without a token (always, outside production), every call is a silent no-op and boot is unaffected.
 module PostHogLogs
   SEVERITIES = { debug: 5, info: 9, warn: 13, error: 17 }.freeze
 
   class << self
     def setup
-      return if Rails.env.test?
-
-      token = ENV["POSTHOG_PROJECT_TOKEN"]&.strip
-      return if token.nil? || token.empty? # the PostHog initializer already warns about this
+      token = Clanker.posthog_token or return # the PostHog initializer already warns about this
 
       require "opentelemetry/sdk"
       require "opentelemetry-logs-sdk"

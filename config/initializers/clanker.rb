@@ -7,7 +7,12 @@ module Clanker
   MAX_AGE = 18
   # The last day to ship something new. It counts until that day is over everywhere on Earth (UTC-12).
   DEADLINE = Date.new(2027, 1, 15)
-  def self.closed? = Time.now.getlocal("-12:00").to_date > DEADLINE
+  def self.closed? = days_left.negative?
+  def self.days_left = (DEADLINE - Time.now.getlocal("-12:00").to_date).to_i
+
+  # Only production sends anything to PostHog. People are identified there by their ID in the database, so a user
+  # on someone's own machine would overwrite the real person with the same ID.
+  def self.posthog_token = (ENV["POSTHOG_PROJECT_TOKEN"]&.strip.presence if Rails.env.production?)
 
   # Hack Club's rule: time Hackatime calls "ai coding" counts for at most a third.
   def self.counted_seconds(total, ai) = total - ai + ai / 3

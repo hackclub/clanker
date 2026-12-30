@@ -23,7 +23,12 @@ class HackatimeController < ApplicationController
     end
     current_user.update!(hackatime_token: token, hackatime_uid: uid)
     capture_event("hackatime_linked")
-    redirect_to projects_path, notice: "Hackatime linked."
+    # First time here: go straight on to making a project instead of leaving them to find the button.
+    if current_user.projects.none? && !Clanker.closed?
+      redirect_to new_project_path, notice: "Hackatime linked. Now name your project."
+    else
+      redirect_to projects_path, notice: "Hackatime linked."
+    end
   rescue OauthClient::Error => error
     Rails.logger.warn("Hackatime link failed: #{error.message}")
     redirect_to projects_path, alert: "Hackatime wasn't linked. Try again."

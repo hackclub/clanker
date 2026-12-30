@@ -1,0 +1,50 @@
+<%# What a phone shows once the next step needs a computer: get the link over there, and do the age check meanwhile. %>
+<% project = guide.project %>
+<% message = "Finish setting up #{project.name} on your computer:" %>
+<h2 style="margin-top: 0 !important">Nice, your project's saved!</h2>
+<p>You'll build it on a computer, so send yourself a link and pick up there.</p>
+
+<%= tag.section class: "dialog", "aria-label": "Send the link to your computer",
+  data: { controller: "share", share_url_value: continue_url, share_text_value: message } do %>
+  <div class="titlebar"><span class="name">Moving to your computer...</span></div>
+  <div class="body">
+    <svg class="moving" viewBox="0 0 160 48" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#404040" d="M8 6h22v38H8z"/><path fill="#c0c0c0" d="M10 8h18v34H10z"/><path fill="#000080" d="M12 11h14v24H12z"/><path fill="#404040" d="M17 37h4v3h-4z"/>
+      <g class="page-moving"><path fill="#404040" d="M38 16h12v2h2v2h2v14H38z"/><path fill="#fff" d="M40 18h8v4h4v10H40z"/><path fill="#808080" d="M42 24h8v1h-8zM42 26h8v1h-8zM42 28h5v1h-5z"/></g>
+      <path fill="#404040" d="M108 4h44v32h-44z"/><path fill="#c0c0c0" d="M110 6h40v28h-40z"/><path fill="#008080" d="M114 9h32v21h-32z"/><path fill="#404040" d="M124 36h12v4h-12zM114 40h32v5h-32z"/><path fill="#c0c0c0" d="M116 41h28v3h-28z"/><path fill="#00a000" d="M144 31h3v2h-3z"/>
+    </svg>
+    <p><b><%= project.name %></b>, going for <b><%= project.plan_info.name %></b>. <%= link_to "Change", edit_project_path(project) %></p>
+    <button type="button" class="btn main big" data-action="share#send">Send myself the link</button>
+    <p class="small" role="status" data-share-target="status"></p>
+    <%# Their address stays out of PostHog. %>
+    <p class="small">Or <a class="ph-no-capture" data-turbo="false" href="mailto:<%= ERB::Util.url_encode(current_user.email.to_s) %>?subject=<%= ERB::Util.url_encode("Finish setting up #{project.name}") %>&amp;body=<%= ERB::Util.url_encode("#{message}\n\n#{continue_url}") %>">email it to yourself</a>, or go to:</p>
+    <p class="address"><code data-share-target="address"><%= continue_url.sub(%r{\Ahttps?://}, "") %></code></p>
+  </div>
+<% end %>
+
+<% case current_user.verification_status %>
+<% when "verified", "ineligible" %>
+<% when "pending" %>
+  <div class="project">
+    <h3>Age check in review</h3>
+    <p>This usually takes about a day. You'll get an email when it's done, and you can keep going until then.</p>
+  </div>
+<% else %>
+  <div class="project">
+    <h3>Get your age check done</h3>
+    <p>Hack Club programs are for teens, so you'll need a school or government ID. It can take a day to come back, so it's worth doing now.</p>
+    <p><a class="btn" href="<%= Providers.hack_club_verify_url(projects_url(refresh: "identity")) %>"><b>Start the age check</b></a></p>
+  </div>
+<% end %>
+
+<h3 class="next">Next, on your computer</h3>
+<ol>
+  <% unless guide.done?(:hackatime) %><li>Set up Hackatime, a free tool that tracks your coding time.</li><% end %>
+  <li>Build <%= project.name %> for <%= project.hours_needed %> hours.</li>
+  <li>Ship it and get <%= project.plan_info.name %>.</li>
+</ol>
+<p class="small">
+  <% unless guide.done?(:hackatime) %>Already use Hackatime? <%= link_to "Link it now", hackatime_connect_path, data: { turbo: false } %>.<br><% end %>
+  On a computer? <%= link_to "See all the steps", projects_path(steps: "all") %>.<br>
+  Questions? <a href="https://hackclub.com/slack">Ask in Slack</a>.
+</p>

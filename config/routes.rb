@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   root "pages#home"
   get "start", to: "pages#start"
+  get "continue", to: "pages#continue" # the link people send from their phone to their computer
 
   get "auth/hackclub", to: "sessions#new", as: :login
   get "auth/callback", to: "sessions#callback"

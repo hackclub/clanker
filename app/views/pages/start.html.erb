@@ -1,14 +1,37 @@
 <% content_for :title, "Clanker: Start" %>
 <p class="small"><%= link_to "<< Back to the home page", root_path %></p>
-<h2 style="margin-top: 0 !important">Hey! I'll be super brief.</h2>
-<p><b>Give me 5 minutes to set you up.</b> First, make your Hack Club account. It's free, and it's what you'll use to log in here.</p>
-<p class="start"><%= link_to "Create your Hack Club account", login_path %></p>
-<p class="small">After that we'll help you set up Hackatime, which counts your hours. Already have an account? Same button.</p>
+<h2 style="margin-top: 0 !important"><%= @plan ? "#{@plan.name}, nice choice!" : "Hey! I'll be super brief." %></h2>
+<p><% if @plan %>That's <%= @plan.hours %> hours of building. <% end %>First, make a Hack Club account so we can save your progress.</p>
 
-<hr>
-<p><b>The short version, while you're here:</b></p>
-<p><b>What's Hack Club?</b> A nonprofit, and a community of teenagers who build things with technology. Programs like this one are called "You Ship, We Ship": you make something real, we send you something for it. It's free, and it's for people 18 and under.</p>
-<p><b>What should I build?</b> A personal project: something you build because you want it to exist. Not a tutorial you followed, and not the hundredth to-do list. Small is fine if you care about it.</p>
-<p><b>What does "ship" mean?</b> Putting it out where real people can try it, even if it isn't perfect yet.</p>
-<p><b>The rules:</b> hardware or software is fine. It has to be open source, with a public repo and a README, and it has to be a personal project, so nothing for school and no paid work. AI is fine, but AI coding time counts for a third.</p>
+<section class="dialog signup" aria-label="Make your account">
+  <div class="titlebar"><span class="name">Make your account</span></div>
+  <div class="body">
+    <ol>
+      <li>Enter your email.</li>
+      <li>Add your name and birthday. Hack Club is just for teens, so they have to ask.</li>
+      <li>Type in the code they email you.</li>
+    </ol>
+    <%= render "signup", plan: @plan %>
+    <p class="small">Already have one? You'll skip step 2.</p>
+  </div>
+</section>
+<p class="small on-phone">Sign up on your phone now, build on a computer later.</p>
+
+<h2>Questions?</h2>
+<details class="help">
+  <summary>What's Hack Club?</summary>
+  <p>A nonprofit, and a community of teenagers who build things with technology. Programs like this one are called "You Ship, We Ship": you make something real, we send you something for it. It's free, and this one is for people 13 to 18.</p>
+</details>
+<details class="help">
+  <summary>What should I build?</summary>
+  <p>A personal project: something you build because you want it to exist. Not a tutorial you followed, and not the hundredth to-do list. Small is fine if you care about it.</p>
+</details>
+<details class="help">
+  <summary>I've never coded before. Can I do this?</summary>
+  <p>Yes! Start with something small, like a one-page website or a simple game. If you get stuck, ask in the <a href="https://hackclub.com/slack">Hack Club Slack</a>.</p>
+</details>
+<details class="help">
+  <summary>What are the rules?</summary>
+  <p>Hardware or software is fine. It has to be open source, with a public repo and a README, and it has to be a personal project, so nothing for school and no paid work. AI is fine, but AI coding time counts for a third. <%= link_to "All the rules", root_path(anchor: "rules") %></p>
+</details>
 <p class="small">Want the long version? <a href="https://essays.hackclub.com" target="_blank" rel="noopener">Read the essays.</a></p>

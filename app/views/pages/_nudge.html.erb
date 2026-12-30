@@ -1,0 +1,10 @@
+<section class="dialog nudge" aria-label="Your next step">
+  <div class="titlebar"><span class="name">Welcome back, <%= current_user.display_name %></span></div>
+  <div class="body">
+    <h2><%= nudge.title %></h2>
+    <% if nudge.percent %><div class="meter" role="img" aria-label="<%= nudge.percent %> percent done"><div style="width: <%= nudge.percent %>%"></div></div><% end %>
+    <p><%= nudge.text %></p>
+    <p><%= link_to nudge.button, projects_path, class: "btn main big" %></p>
+    <% if nudge.todo? && !Clanker.closed? %><p class="small"><b><%= time_left %></b> Ship by <%= Clanker::DEADLINE.strftime("%B %-d") %>.</p><% end %>
+  </div>
+</section>

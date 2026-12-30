@@ -18,19 +18,13 @@ PostHog::Rails.configure do |config|
   config.user_id_method = :posthog_distinct_id
 end
 
-# Leave the SDK uninitialized when POSTHOG_PROJECT_TOKEN is missing or blank instead of passing
-# an empty or placeholder key, so unconfigured apps stay a safe no-op.
-token = ENV["POSTHOG_PROJECT_TOKEN"]&.strip
-
-if token.nil? || token.empty?
-  unless Rails.env.production? || Rails.env.test?
-    Rails.logger.warn("POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured")
-  end
-else
+# Leave the SDK uninitialized without a token (always, outside production), so everything is a safe no-op.
+if (token = Clanker.posthog_token)
   PostHog.init do |config|
     config.api_key = token
     config.host = ENV["POSTHOG_HOST"].presence || "https://us.i.posthog.com"
-    config.test_mode = true if Rails.env.test?
     config.on_error = proc { |status, msg| Rails.logger.error("PostHog error (#{status}): #{msg}") }
   end
+elsif Rails.env.production?
+  Rails.logger.warn("POSTHOG_PROJECT_TOKEN is missing, so nothing is sent to PostHog.")
 end

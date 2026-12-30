@@ -53,3 +53,7 @@ gem "commonmarker", "~> 2.0"
 
 # The MCP server Claude reviews projects through
 gem "mcp", "~> 1.15"
+
+gem "importmap-rails", ">= 2.2"
+gem "turbo-rails", ">= 2.0"
+gem "stimulus-rails", ">= 1.3"

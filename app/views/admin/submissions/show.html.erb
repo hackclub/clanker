@@ -1,7 +1,8 @@
 <% content_for :title, "Clanker: Review #{@submission.name}" %>
-<% content_for :head do %><%= javascript_include_tag "review", defer: true %><% end %>
+<%# A real page load, not Turbo: review.js starts once per page. %>
+<% content_for :head do %><meta name="turbo-visit-control" content="reload"><%= javascript_include_tag "review", defer: true %><% end %>
 <% path = admin_submission_path(@submission) %>
-<%= tag.div class: "review", id: "review", data: { url: path, claim: @open, queue: admin_root_path } do %>
+<%= tag.div class: "review", id: "review", data: { url: path, claim: @open, queue: admin_root_path, turbo: false } do %>
   <div class="review-bar">
     <%= link_to "<< Queue", admin_root_path %>
     <h2><%= @submission.name %></h2>

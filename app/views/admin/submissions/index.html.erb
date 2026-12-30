@@ -5,7 +5,7 @@
 </p>
 <h2 style="margin-top: 0 !important">Review</h2>
 <% if @counts["waiting"].positive? %>
-  <p><%= link_to "Review the next one", next_admin_submissions_path, class: "btn", style: "font-weight: bold" %></p>
+  <p><%= link_to "Review the next one", next_admin_submissions_path, class: "btn", data: { turbo: false }, style: "font-weight: bold" %></p>
 <% end %>
 <p>
   [
@@ -36,7 +36,7 @@
     <% project = submission.project %>
     <div class="project">
       <% allowed = submission.reviewable_by?(current_user) %>
-      <h3><%= link_to_if allowed, submission.name, admin_submission_path(submission) %></h3>
+      <h3><%= link_to_if allowed, submission.name, admin_submission_path(submission), data: { turbo: false } %></h3>
       <% if project.screenshot.attached? %>
         <%= image_tag screenshot_project_path(project), alt: "", class: "shot", loading: "lazy" %>
       <% end %>

@@ -1,0 +1,15 @@
+<%# Someone new to Hackatime is taken through its editor setup before it sends them back, so this needs a computer. %>
+<p class="flash on-phone">You'll need a computer for this. Log in at <b>clanker.hackclub.com</b> there to pick up where you left off.</p>
+<p>Hackatime tracks how long you code. <b>Set it up before you start</b>, or your time won't count.</p>
+<ol>
+  <li>Click the button and log in with your Hack Club account.</li>
+  <li>Follow the steps to set up your code editor. If you don't have one, it'll help you get one.</li>
+  <li>Approve Clanker, and you'll end up back here.</li>
+</ol>
+<p><%= link_to "Set up Hackatime", hackatime_connect_path, class: "btn main", data: { turbo: false } %></p>
+<p class="hint">Already on Hackatime? Click the button to link it.</p>
+
+<p>Or follow along with the video:</p>
+<%= tag.iframe name: "hackatime-video", class: "video", src: hackatime_video_url, title: "Video: how to set up Hackatime", loading: "lazy",
+  allow: "encrypted-media; fullscreen; picture-in-picture", allowfullscreen: true, referrerpolicy: "strict-origin-when-cross-origin" %>
+<p class="small">Jump to: <%= safe_join(ApplicationHelper::HACKATIME_VIDEO_PARTS.map { |part, start| link_to(part, hackatime_video_url(start), target: "hackatime-video") }, " | ") %></p>

@@ -1,4 +1,68 @@
 module ApplicationHelper
+  def record_sessions? = !controller_path.start_with?("admin/")
+
+  # What analytics_controller.js needs. Without a real token PostHog is never loaded.
+  def analytics_data
+    values = { recording: record_sessions?, plausible: Rails.env.production? }
+    if (token = Clanker.posthog_token)
+      values.merge!(token: token, host: ENV["POSTHOG_HOST"].presence || "https://us.i.posthog.com")
+      values.merge!(person: current_user.posthog_distinct_id, properties: current_user.posthog_properties) if current_user
+      values[:reset] = true if flash[:posthog_reset]
+    end
+    { controller: "analytics", **values.transform_keys { |key| "analytics-#{key}-value" } }
+  end
+
+  def time_left
+    case Clanker.days_left
+    when 0 then "Last day!"
+    when 1 then "1 day left."
+    else "#{Clanker.days_left} days left."
+    end
+  end
+
+  # Apps that open links in their own built-in browser, by what they call themselves.
+  IN_APP_BROWSERS = { "Instagram" => /Instagram/, "Threads" => /Barcelona/, "Facebook" => /FBAN|FBAV|FB_IAB/, "Snapchat" => /Snapchat/,
+    "TikTok" => /musical_ly|BytedanceWebview|TikTok/ }.freeze
+
+  # The name of the app this page is stuck in, if any. Only on phones, where leaving the app can close the page.
+  def in_app_browser
+    IN_APP_BROWSERS.find { |_, pattern| request.user_agent.to_s.match?(pattern) }&.first if phone?
+  end
+
+  def android? = request.user_agent.to_s.include?("Android")
+  def real_browser = android? ? "your browser" : "Safari"
+
+  # Opens a page of ours in the phone's real browser instead of the app's.
+  def outside_app_url(url)
+    scheme, rest = url.split("://", 2)
+    android? ? "intent://#{rest}#Intent;scheme=#{scheme};end" : "x-safari-#{scheme}://#{rest}"
+  end
+
+  # Hack Club's "How To Set Up Hackatime", the video Hackatime's own setup shows, and where each part starts in seconds.
+  HACKATIME_VIDEO = "https://www.youtube-nocookie.com/embed/grriwsX5mIo"
+  HACKATIME_VIDEO_PARTS = { "Windows" => 54, "Mac" => 219, "Linux" => 378, "Codespaces (in your browser)" => 557 }.freeze
+
+  def hackatime_video_url(start = hackatime_video_start) = "#{HACKATIME_VIDEO}?#{{ rel: 0, start: start }.to_query}"
+
+  # The part for the computer they're on. Phones say they're Macs or Linux too, so they get the beginning.
+  def hackatime_video_start
+    return 0 if phone?
+    case request.user_agent.to_s
+    when /Windows/ then HACKATIME_VIDEO_PARTS["Windows"]
+    when /Macintosh/ then HACKATIME_VIDEO_PARTS["Mac"]
+    when /CrOS/ then HACKATIME_VIDEO_PARTS["Codespaces (in your browser)"]
+    when /Linux/ then HACKATIME_VIDEO_PARTS["Linux"]
+    else 0
+    end
+  end
+
+  # One line of the "get these ready" list, ticked off or not.
+  def ready_item(done, &block)
+    tag.li(class: ("done" if done)) do
+      tag.span(done ? "✓" : "", class: "mark", "aria-hidden": true) + tag.span(done ? "Done: " : "Still needed: ", class: "sr") + tag.span(&block)
+    end
+  end
+
   # "3h ago", with the exact time on hover.
   def ago(time)
     seconds = Time.current - time

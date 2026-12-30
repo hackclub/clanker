@@ -1,5 +1,5 @@
 class ApplicationController < ActionController::Base
-  helper_method :current_user
+  helper_method :current_user, :phone?, :picked_plan
 
   private
 
@@ -9,6 +9,12 @@ class ApplicationController < ActionController::Base
     # A login stops counting once the person's session_epoch moves past the one it was made with.
     @current_user = user if user && session[:epoch].to_i == user.session_epoch
   end
+
+  # The AI they picked before signing up, until their first project has it.
+  def picked_plan = Plan.find(session[:plan])
+
+  # Phones and tablets that say so. Nobody can set up a code editor there.
+  def phone? = request.user_agent.to_s.match?(/Mobile|Android|iPhone|iPad/)
 
   def log_in(user)
     reset_session

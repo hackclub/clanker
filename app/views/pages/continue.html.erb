@@ -1,0 +1,6 @@
+<% content_for :title, "Clanker: Welcome back" %>
+<h2 style="margin-top: 0 !important">Welcome back!</h2>
+<p>Log in to pick up where you left off.</p>
+<p><%= link_to "Log in", login_path, class: "btn main big", data: { turbo: false } %></p>
+<% if phone? %><p class="flash">This link is for your computer. Open <b><%= continue_url.sub(%r{\Ahttps?://}, "") %></b> there.</p><% end %>
+<p class="small">New here? <%= link_to "Start here", start_path %>.</p>

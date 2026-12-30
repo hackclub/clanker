@@ -1,0 +1,23 @@
+<p>What are you making? You can change this later.</p>
+<% plan = picked_plan&.key || Plan.keys.first %>
+<%= form_with model: Project.new(plan: plan) do |form| %>
+  <%= form.label :name do %>Project name
+    <%= form.text_field :name, required: true, maxlength: 80, placeholder: "My first game" %>
+  <% end %>
+  <%= form.label :plan do %>Which AI do you want?
+    <%= render "projects/plan_select", form: form, plan: plan %>
+  <% end %>
+  <p class="hint">Not sure? Go with a $20 plan. Bigger ones take more hours.</p>
+  <div class="row"><%= form.submit "Next", class: "btn main" %></div>
+<% end %>
+<details class="help">
+  <summary>No idea what to build?</summary>
+  <p>Try something small that you'd use yourself:</p>
+  <ul>
+    <li>A website for your band, your club or your cat</li>
+    <li>A small browser game</li>
+    <li>A Discord or Slack bot that does one silly thing well</li>
+    <li>A tool that fixes something annoying</li>
+  </ul>
+  <p>Still thinking? Call it "My first project" for now.</p>
+</details>

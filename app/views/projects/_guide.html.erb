@@ -1,0 +1,23 @@
+<%# The first project, one step at a time. Only the current step is open, so there's only ever one thing to do. %>
+<% project = guide.project %>
+<h2 style="margin-top: 0 !important">Let's get you <%= (project&.plan_info || picked_plan)&.name || "a month of AI" %></h2>
+<p>Step <b><%= guide.number %></b> of <b><%= Onboarding::STEPS.size %></b>. Stuck? <a href="https://hackclub.com/slack">Ask in Slack</a>.</p>
+
+<ol class="steps">
+  <% Onboarding::STEPS.each do |step| %>
+    <% state = step == guide.current ? "current" : (guide.done?(step) ? "done" : "later") %>
+    <%= tag.li class: state, "aria-current": ("step" if state == "current") do %>
+      <h3><span class="mark" aria-hidden="true"><%= state == "done" ? "✓" : guide.number(step) %></span> <%= guide.title(step) %><% if state == "done" %> <span class="sr">(done)</span><% end %></h3>
+      <% if state == "current" %>
+        <div class="body"><%= render "projects/steps/#{step}", project: project %></div>
+      <% elsif state == "done" && step == :name %>
+        <p class="small"><b><%= project.name %></b>, going for <%= project.plan_info.name %>. <%= link_to "Change", edit_project_path(project) %></p>
+      <% elsif state == "later" %>
+        <p class="small"><%= { name: "Pick a name and an AI.", hackatime: "A free tool that tracks your coding time.",
+          code: "Check that your time is being tracked.", hours: "Follow your progress here.",
+          ship: "Put it online and send it to us." }.fetch(step) %></p>
+      <% end %>
+    <% end %>
+  <% end %>
+</ol>
+<% if project %><p class="small">Building something else too? <%= link_to "Add another project", new_project_path %></p><% end %>

@@ -13,6 +13,7 @@ Rails.application.configure do
     policy.worker_src :self, :blob
     policy.img_src :self, :data, :https            # screenshots are served from R2
     policy.style_src :self, :unsafe_inline         # the pages use style attributes
+    policy.frame_src "https://www.youtube-nocookie.com" # the Hackatime setup video
     policy.object_src :none
     policy.base_uri :self
     policy.frame_ancestors :none

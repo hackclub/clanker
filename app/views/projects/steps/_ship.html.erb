@@ -1,0 +1,8 @@
+<p><b>You hit <%= project.hours %> hours!</b> Add your repo, a link and a screenshot, then send it in for review.</p>
+<div class="row">
+  <%# Can lead to Hack Club Auth, and Turbo can't follow a redirect to another site. %>
+  <%= link_to "Ship it!", ship_project_path(project), class: "btn main", data: { turbo: false } %>
+  <%= link_to "Edit", edit_project_path(project), class: "btn" %>
+</div>
+<p class="hint">Want to keep building? You have until <%= Clanker::DEADLINE.strftime("%B %-d") %>. You can't make changes after you ship.</p>
+<%= render "projects/words" %>

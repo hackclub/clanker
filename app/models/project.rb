@@ -33,14 +33,15 @@ class Project < ApplicationRecord
   end
 
   validates :name, presence: true, length: { maximum: 80 }
-  validates :repo_url, presence: true, format: { with: LINK, message: "must be a link starting with http:// or https://" }
+  # Optional until shipping: most people make their project here before they have a repo.
+  validates :repo_url, format: { with: LINK, message: "must be a link starting with http:// or https://" }, allow_blank: true
   validates :playable_url, format: { with: LINK, message: "must be a link starting with http:// or https://" }, allow_blank: true
   validates :plan, inclusion: { in: Plan.keys, message: "must be one of the listed plans" }
   validate :screenshot_is_a_still_image
 
   # Needed before a project can ship.
   with_options on: :ship do
-    validates :playable_url, :description, presence: true
+    validates :repo_url, :playable_url, :description, presence: true
     validate { errors.add(:screenshot, "is required") unless screenshot.attached? }
     validate :playable_host_allowed
   end
