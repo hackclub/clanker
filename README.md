@@ -68,8 +68,8 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 
 People sign up in four steps: their email, the AI they want, how it works, and then Hack Club Auth
 (`app/controllers/start_controller.rb`). The email goes along as `login_hint`, so it's filled in there already.
-It's also saved, encrypted, so we can remind people who stop halfway (`app/models/signup.rb`). Logging in deletes it, and so
-does a week without trying again. Admins see the list on `/admin/users`. Nothing sends reminders yet. People have to say
+It's also saved, encrypted, so we can remind people who stop halfway (`app/models/signup.rb`). Emails are never
+deleted: logging in only marks them finished. Admins see who hasn't on `/admin/users`. Nothing sends reminders yet. People have to say
 they're 13 to 18 first, because US law is stricter about younger children. An email we know skips to the login. Pressing a
 plan in the table skips the second step. People who are logged in see their next step instead (`app/models/nudge.rb`).
 

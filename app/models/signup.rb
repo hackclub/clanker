@@ -1,21 +1,15 @@
-# Someone who typed in their email but hasn't logged in yet, so we can remind them to finish. Not kept for long:
-# logging in deletes it (the account has the email then), and so does a week without trying again.
+# Everyone who typed in their email to sign up, so we can remind the ones who never logged in. Kept for good:
+# logging in only marks it finished.
 class Signup < ApplicationRecord
-  KEEP = 7.days
-
   encrypts :email, deterministic: true # so it can still be looked up
 
+  scope :unfinished, -> { where(finished_at: nil) }
+
   def self.remember(email, plan: nil)
-    forget_old
     signup = create_or_find_by!(email: email)
     signup.update!(plan: plan || signup.plan, updated_at: Time.current)
   end
 
-  def self.finished(*emails)
-    where(email: emails.compact_blank.map(&:downcase)).delete_all
-    forget_old
-  end
-
-  # There's nothing here that runs on a schedule, so this happens whenever someone signs up or logs in.
-  def self.forget_old = where(updated_at: ..KEEP.ago).delete_all
+  # Takes the email they typed and the one on their account, which can differ.
+  def self.finish(*emails) = unfinished.where(email: emails.compact_blank.map(&:downcase)).update_all(finished_at: Time.current)
 end

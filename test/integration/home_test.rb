@@ -62,7 +62,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a typed email is saved, encrypted, until they log in or a week goes by" do
+  test "a typed email is saved, encrypted, and kept after they log in" do
     get "/"
     assert_select ".start-here form input[type=checkbox][name=teen][required]", 1
     assert_select ".start-here form", /save your email/
@@ -73,18 +73,26 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_no_match(/example/, Signup.connection.select_value("SELECT email FROM signups"))
 
     sign_up
-    assert_empty Signup.all, "their account has it now"
+    assert_equal [ "new@example.com" ], Signup.pluck(:email)
+    assert_empty Signup.unfinished
 
-    Signup.remember("old@example.com")
-    travel_to(8.days.from_now) { Signup.remember("newer@example.com") }
-    assert_equal [ "newer@example.com" ], Signup.pluck(:email)
+    travel_to(1.year.from_now) { Signup.remember("newer@example.com") }
+    assert_equal 2, Signup.count
+    assert_equal [ "newer@example.com" ], Signup.unfinished.pluck(:email)
+
+    User.last.update!(admin: true)
+    get "/admin/users"
+    assert_select "details", /never logged in \(1\)/
+    assert_select "details li", 1
+    assert_select "details li", /newer@example\.com/
   end
 
-  test "logging in with a different email than the one typed deletes that one too" do
+  test "logging in with a different email than the one typed finishes that one too" do
     post "/start", params: { email: "typo@example.com", teen: "1" }
     Signup.remember("real@example.com")
     sign_up(email: "Real@example.com")
-    assert_empty Signup.all
+    assert_empty Signup.unfinished
+    assert_equal 2, Signup.count
   end
 
   test "no email is saved without the age box, or when we already know them" do

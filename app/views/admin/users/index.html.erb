@@ -19,7 +19,6 @@
 <% if @signups.any? && @query.blank? && params[:stuck] != "1" %>
   <details class="help">
     <summary>Typed their email but never logged in (<%= @signups.size %>)</summary>
-    <p class="small">Deleted once they log in, or after <%= Signup::KEEP.in_days.to_i %> days.</p>
     <ul class="small">
       <% @signups.each do |signup| %>
         <li><%= signup.email %><%= ", wants #{Plan.find(signup.plan).name}" if Plan.find(signup.plan) %>, <%= ago(signup.updated_at) %></li>

@@ -1,5 +1,5 @@
 # Signing up: their email, the AI they want, the rules, and then Hack Club Auth, which gets the email so they don't type
-# it twice. The email is kept (Signup) until they're in, so we can remind people who stop halfway.
+# it twice. The email is saved (Signup), so we can remind people who stop halfway.
 class StartController < ApplicationController
   rate_limit to: 20, within: 1.minute, only: :create, with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
 

@@ -29,7 +29,7 @@ class SessionsController < ApplicationController
     user.hca_token = token
     user.save!
 
-    Signup.finished(session[:email], user.email)
+    Signup.finish(session[:email], user.email)
 
     plan, from_app, visitor = session[:plan], session[:from_app], session[:visitor_id] # logging in starts a new session
     log_in(user)

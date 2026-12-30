@@ -85,10 +85,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
   create_table "signups", force: :cascade do |t|
     t.text "email", null: false
     t.string "plan"
+    t.datetime "finished_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_signups_on_email", unique: true
-    t.index ["updated_at"], name: "index_signups_on_updated_at"
   end
 
   create_table "solid_cache_entries", force: :cascade do |t|
