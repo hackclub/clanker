@@ -63,18 +63,19 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "inside Instagram and the like it opens the phone's real browser" do
+  test "inside Instagram and the like the button works right there, with a way to a real browser" do
+    { "#{IPHONE} Instagram 350.0.0" => "Click here to start!", "#{ANDROID} Instagram 350.0.0 Android" => "Click here to start!" }.each do |browser, text|
+      get "/", headers: { "User-Agent" => browser }
+      assert_select ".start-here a.btn[href='/auth/hackclub']", text
+      assert_select ".start-here .small", /Login not working in Instagram\?/
+      assert_no_match(/x-safari/, response.body)
+    end
+    assert_select ".start-here .small a[href=?]", "intent://www.example.com/auth/hackclub?from=Instagram#Intent;scheme=http;end"
     get "/start?plan=claude_pro", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-    assert_select "a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro", "Continue in Safari"
-    assert_select ".signup a[href=?]", "/auth/hackclub?plan=claude_pro", 1, "there's still a way to stay"
-    get "/", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-    assert_select ".start-here a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram", "Click here to start!"
-    assert_select ".start-here a[href='/auth/hackclub']", "Stay in Instagram"
-    get "/start", headers: { "User-Agent" => "#{ANDROID} Instagram 350.0.0 Android" }
-    assert_select "a.btn[href=?]", "intent://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro#Intent;scheme=http;end"
+    assert_select ".signup a.btn[href=?]", "/auth/hackclub?plan=claude_pro", "Create my account"
     [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
-      get "/start", headers: { "User-Agent" => browser }
-      assert_select "a.btn[href=?]", "/auth/hackclub?plan=claude_pro", 1, browser
+      get "/", headers: { "User-Agent" => browser }
+      assert_select ".start-here .small", 0, browser
     end
   end
 

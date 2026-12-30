@@ -70,9 +70,10 @@ One button goes straight to Hack Club Auth. They choose an AI when they name the
 the table instead has it chosen already: it stays in the session and the login link. `/start` is for when a login didn't
 work, or someone has to log in first: it says what Hack Club Auth will ask (email, name, birthday, a code). People who are logged in see their next step instead (`app/models/nudge.rb`).
 
-Most visitors come from Instagram, whose built-in browser loses logins: Hack Club Auth emails a code that only works in
-the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the button opens the phone's real browser
-(`outside_app_url` in `app/helpers/application_helper.rb`).
+Most visitors come from Instagram, whose built-in browser can lose logins: Hack Club Auth emails a code that only works in
+the browser it was asked for in. We tried opening Safari from the button, but nothing
+happens in Instagram on iPhones, so the button always logs in right there. In Instagram, Facebook, Threads, Snapchat and TikTok, a line
+under it says how to get to a real browser (`app/views/pages/_signup.html.erb`).
 
 PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
 they switched browsers). Compare its count with how many people pressed the button inside the app.

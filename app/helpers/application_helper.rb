@@ -30,21 +30,17 @@ module ApplicationHelper
   end
 
   def android? = request.user_agent.to_s.include?("Android")
-  def real_browser = android? ? "your browser" : "Safari"
 
-  # Opens a page of ours in the phone's real browser instead of the app's.
+  # Opens a page of ours in an Android phone's real browser instead of the app's. iPhones have no link for this.
   def outside_app_url(url)
     scheme, rest = url.split("://", 2)
-    android? ? "intent://#{rest}#Intent;scheme=#{scheme};end" : "x-safari-#{scheme}://#{rest}"
+    "intent://#{rest}#Intent;scheme=#{scheme};end"
   end
 
-  # A link straight to Hack Club's login. It emails a code that only works in the browser it was asked for in, and apps
-  # like Instagram can close their built-in browser while someone gets the code. So there it opens their real browser,
-  # which doesn't know the plan or the app, so they're in the link.
+  # A link straight to Hack Club's login. It always works where they are: Instagram on iPhone ignores links that open
+  # Safari, so a button like that does nothing. pages/_signup says how to get to a real browser if the login fails.
   def signup_link(text, plan: nil, **options)
-    app = in_app_browser
-    url = app ? outside_app_url(login_url(plan: plan&.key, from: app)) : login_path(plan: plan&.key)
-    link_to text, url, rel: "nofollow", data: { turbo: false }, **options
+    link_to text, login_path(plan: plan&.key), rel: "nofollow", data: { turbo: false }, **options
   end
 
   # Hack Club's "How To Set Up Hackatime", the video Hackatime's own setup shows, and where each part starts in seconds.
