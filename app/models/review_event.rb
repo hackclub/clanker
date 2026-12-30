@@ -18,6 +18,20 @@ class ReviewEvent < ApplicationRecord
       .where("(dm_error IS NOT NULL AND email_error IS NOT NULL) OR review_events.created_at < ?", SENDING_TAKES.ago)
   }
 
+  # Approved before Clanker sent anything, so there's no message at all yet. Paid ones have their plan already.
+  scope :never_told, -> { where(action: "approved", dm_text: nil, submission: Submission.unpaid) }
+
+  # Like the DM a new verdict gets, for one of the never_told. Only one job can win this, so nobody hears twice.
+  def tell_late!(projects_url:)
+    return unless self.class.never_told.where(id: id).update_all(dm_text: compose_dm(projects_url: projects_url)) == 1
+    reload
+    [ :deliver_dm!, :deliver_email! ].each do |deliver|
+      public_send(deliver)
+    rescue StandardError => error
+      Rails.error.report(error) # Saved on the event too. The other one should still go out.
+    end
+  end
+
   # What the maker gets on Slack, in Slack's markup. The confirm window shows exactly this.
   def compose_dm(projects_url:)
     words = wording(maker: SlackBot.escape(submission.user.public_name), project: "*#{SlackBot.escape(submission.name)}*",

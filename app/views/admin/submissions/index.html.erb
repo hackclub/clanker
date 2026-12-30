@@ -4,6 +4,9 @@
   <% if current_user.admin? %>&nbsp;|&nbsp; <%= link_to "Users", admin_users_path %><% end %>
 </p>
 <h2 style="margin-top: 0 !important">Review</h2>
+<% if @untold.positive? %>
+  <p class="flash"><b><%= pluralize(@untold, "approved maker") %> never got a message.</b> <%= link_to "See them and send it", untold_admin_submissions_path %></p>
+<% end %>
 <% if @counts["waiting"].positive? %>
   <p class="row">
     <% if @drafts.positive? %><%= link_to "Check Claude's drafts (#{@drafts})", drafts_admin_submissions_path, class: "btn", style: "font-weight: bold" %><% end %>

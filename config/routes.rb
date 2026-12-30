@@ -31,6 +31,8 @@ Rails.application.routes.draw do
     resources :submissions, only: [ :index, :show ] do
       get :next, on: :collection
       get :drafts, on: :collection
+      get :untold, on: :collection
+      post :untold, on: :collection, action: :tell_untold
       member do
         %i[claim heartbeat draft approve send_back escalate return_to_queue preview recording resend_dm resend_email clear_fraud pay].each { |action| post action }
         # Reloading after a refused decision asks for the same address again, so go back to the review.

@@ -5,7 +5,8 @@ require "csv"
 class Admin::SubmissionsController < ApplicationController
   include ActiveStorage::SetCurrent
   before_action :require_reviewer!
-  before_action :set_submission, except: [ :index, :next, :drafts ]
+  before_action :set_submission, except: [ :index, :next, :drafts, :untold, :tell_untold ]
+  before_action :require_admin!, only: [ :untold, :tell_untold ]
   rescue_from Submission::Refused, with: :show_refusal
   helper_method :form_values
 
@@ -39,6 +40,7 @@ class Admin::SubmissionsController < ApplicationController
     @counts = TABS.transform_values { |_, scope| scope.call(current_user).count }
     @sort = SORTS.key?(params[:sort]) ? params[:sort] : (%w[paid sent_back mine].include?(@tab) ? "newest" : "oldest")
     @drafts = drafts_for_me.values.sum(&:count)
+    @untold = current_user.admin? ? ReviewEvent.never_told.count : 0
     @query = params[:q].to_s.strip
     # Projects this person sent back before: they know what was wrong, so these are quickest for them.
     @sent_back_by_me = Submission.rejected.where(reviewed_by: current_user).distinct.pluck(:project_id)
@@ -85,6 +87,18 @@ class Admin::SubmissionsController < ApplicationController
     @counts = found.transform_values(&:count)
     @outcome = DRAFTS.key?(params[:outcome]) ? params[:outcome] : @counts.key(@counts.values.find(&:positive?)) || DRAFTS.keys.first
     @submissions = found[@outcome].includes(project: [ :user, :submissions, { screenshot_attachment: :blob } ]).order(:created_at, :id).limit(DRAFTS_PER_PAGE)
+  end
+
+  # Makers approved before Clanker sent DMs and emails, who still have to hear about it.
+  def untold
+    @events = ReviewEvent.never_told.includes(submission: [ { project: :user }, { recording_attachment: :blob } ]).order(:id)
+    @failed = ReviewEvent.with_dm.where("dm_error IS NOT NULL OR email_error IS NOT NULL").includes(:submission).order(:id)
+  end
+
+  def tell_untold
+    count = ReviewEvent.never_told.count
+    TellApprovedMakersJob.perform_later(projects_url) if count.positive?
+    redirect_to untold_admin_submissions_path, notice: count.positive? ? "Sending #{helpers.pluralize(count, "message")}, one at a time. Reload in a minute to see how it went." : "Everyone's been told already."
   end
 
   # --- Claims (called by claim_controller.js) ---

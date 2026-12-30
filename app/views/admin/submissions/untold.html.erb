@@ -1,0 +1,31 @@
+<% content_for :title, "Clanker: Approved, but not told" %>
+<p class="small"><%= link_to "<< Queue", admin_root_path %></p>
+<h2 style="margin-top: 0 !important">Approved, but not told</h2>
+<% if @events.empty? %>
+  <p>Everyone who's approved has a message.</p>
+<% else %>
+  <p>These makers were approved before Clanker could message them. Each one gets the DM below, and the same by email.</p>
+  <% unless SlackBot.configured? && Loops.on?(:review_result) %>
+    <p class="flash"><b>Slack or the email isn't set up here,</b> so not everything would go out.</p>
+  <% end %>
+  <%= button_to "Send all #{@events.size} now", untold_admin_submissions_path, class: "btn", style: "font-weight: bold", data: { turbo_submits_with: "Sending..." } %>
+<% end %>
+
+<% if @failed.any? %>
+  <div class="flash">
+    <b>These didn't fully go out.</b> Open one to send it again.
+    <ul><% @failed.each do |event| %><li><%= link_to event.submission.name, admin_submission_path(event.submission), data: { turbo: false } %></li><% end %></ul>
+  </div>
+<% end %>
+
+<% @events.each do |event| %>
+  <% user = event.submission.user %>
+  <h3><%= link_to event.submission.name, admin_submission_path(event.submission), data: { turbo: false } %></h3>
+  <% if user.slack_id.blank? || user.email.blank? %>
+    <p class="flash"><b>Missing:</b> <%= [ ("Slack ID" if user.slack_id.blank?), ("email" if user.email.blank?) ].compact.to_sentence %></p>
+  <% end %>
+  <div class="dm">
+    <b>Clanker</b> <span class="dim">to <%= user.public_name %></span>
+    <div class="kept"><%= slack_text(event.compose_dm(projects_url: projects_url)) %></div>
+  </div>
+<% end %>

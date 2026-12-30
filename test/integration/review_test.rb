@@ -639,6 +639,68 @@ class ReviewTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "makers approved before there were messages get told once, all with one button" do
+    late = [ @submission, *%w[Boat Kite Paid].map { |name| ship(person("m-#{name}", email: "#{name}@example.com", slack_id: "U#{name}"), name).submissions.first } ]
+    late.each do |submission|
+      submission.approve!(by: @reviewer, hours: "4", **verdict.except(:approved_hours))
+      submission.events.where(action: "approved").update_all(dm_text: nil)
+    end
+    late.last.update_columns(paid_at: Time.current)
+    waiting = ship(person("m-new", slack_id: "UNEW"), "Waiting").submissions.first
+    page = "/admin/submissions/untold"
+
+    as @reviewer
+    get page; assert_response :not_found
+    assert_no_enqueued_jobs { post page }
+    assert_response :not_found
+    get "/admin"; assert_not_includes response.body, "never got a message"
+
+    as @admin
+    get "/admin"; assert_includes response.body, "3 approved makers"
+    with_loops do |emails|
+      with_slack do |dms|
+        assert_no_enqueued_jobs { get page }
+        previews = css_select(".dm .kept").map { |dm| dm.text.squish }
+        assert_equal 3, previews.size
+        assert_empty dms + emails
+
+        2.times { post page } # Pressed twice before the first one starts
+        perform_enqueued_jobs(only: TellApprovedMakersJob)
+        assert_equal 3, dms.size
+        assert_equal 3, emails.size
+        assert_equal late.first(3).map { |submission| submission.user.slack_id }.sort, dms.map(&:first).sort
+        assert_includes dms.first[1], "> Nice robot"
+        assert_match(/3 to 5 working days/, dms.first[1])
+        assert(late.first(3).all? { |submission| submission.events.find_by!(action: "approved").then { |event| event.dm_sent_at && event.email_sent_at } })
+
+        assert_no_enqueued_jobs { post page }
+        get page; assert_select "form[action='#{page}']", 0
+      end
+    end
+    assert waiting.reload.pending?
+  end
+
+  test "one message that fails doesn't stop the others, and shows up to send again" do
+    kite = ship(person("m-kite", email: "kite@example.com", slack_id: "UKITE"), "Kite").submissions.first
+    [ @submission, kite ].each do |submission|
+      submission.approve!(by: @reviewer, hours: "4", **verdict.except(:approved_hours))
+      submission.events.where(action: "approved").update_all(dm_text: nil)
+    end
+    as @admin
+    with_loops do |emails|
+      with_slack(fail: "Slack said user_disabled") do
+        perform_enqueued_jobs(only: TellApprovedMakersJob) { post "/admin/submissions/untold" }
+      end
+      assert_equal 2, emails.size
+    end
+    get "/admin/submissions/untold"
+    assert_select ".flash li", 2
+    with_slack do |dms|
+      perform_enqueued_jobs(only: ReviewDmJob) { post "#{path}/resend_dm" }
+      assert_equal 1, dms.size
+    end
+  end
+
   test "without Slack or Loops the confirm window says the maker won't hear about it" do
     as @reviewer
     post "#{path}/preview", params: { decision: "send_back", feedback: "Fix it" }
