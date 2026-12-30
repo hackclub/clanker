@@ -1,4 +1,5 @@
 <div class="meter" role="img" aria-label="<%= project.percent %> percent done"><div style="width: <%= project.percent %>%"></div></div>
-<p><b><%= project.hours %></b> of <b><%= project.hours_needed %></b> hours, counted from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>.</p>
+<p><b><%= duration(project.plan_seconds) %></b> of <b><%= project.hours_needed %> hours</b><% unless project.ready? %>, <%= duration(project.seconds_left) %> to go<% end %>. Counted from Hackatime <%= "project".pluralize(project.hackatime_projects.size) %> <%= safe_join(project.hackatime_projects.map { |name| tag.code(name) }, ", ") %>.</p>
 <% if project.ai_seconds.to_i.positive? && !project.plan_by_tracked_hours? %><p class="hint">Hackatime tracked <%= (project.seconds / 3600.0).floor(1) %> hours, and <%= (project.ai_seconds / 3600.0).floor(1) %> of them were AI coding, which counts for a third.</p><% end %>
-<p class="hint"><% if project.synced_at %>Updated <%= ago(project.synced_at) %>. <% end %>New time can take a few minutes to show up.</p>
+<% if project.synced_at %><p>Last checked: <b><%= ago(project.synced_at) %></b></p><% end %>
+<p class="hint">We check Hackatime whenever you open this page. New time can take a few minutes to show up.</p>

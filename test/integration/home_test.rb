@@ -15,51 +15,50 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_no_match(/\b(3|three) hours/i, response.body)
   end
 
-  test "signing up goes email, prize, rules, Hack Club Auth" do
+  test "signing up takes an email, says what's next, and goes to Hack Club Auth" do
     get "/"
-    assert_select ".start-here form[action='/start'][data-turbo=false] input[type=email][required]", 1
-    assert_select ".signup-bar a[href='/start']"
+    assert_select ".start-here form[action='/start'][data-turbo=false] input#email[type=email][required]", 1
+    assert_select ".signup-bar a[href='#email']"
+    assert_select ".menubar a[href='/#email']"
+    assert_select "dialog", 0
     assert_select ".nudge", 0
     %w[how plans rules faq].each { |id| assert_select "##{id}", 1, id }
 
     post "/start", params: { email: " New@Example.com ", teen: "1" }
-    assert_redirected_to "/start/prize"
+    assert_redirected_to "/"
     follow_redirect!
-    assert_equal Plan.keys.sort, css_select(".prizes a").map { |link| link["href"][/plan=(\w+)/, 1] }.sort
-    get "/start/rules?plan=supergrok"
-    assert_select "h2", "Here's how you get SuperGrok"
-    assert_includes response.body, "Build something for 6 hours."
-    assert_select ".signup b.ph-no-capture", "new@example.com"
-    assert_select ".signup a.btn[href='/auth/hackclub'][data-turbo=false]"
+    assert_select "dialog[open][data-controller=leave][data-leave-seconds-value='4']" do
+      assert_select "b.ph-no-capture", "new@example.com"
+      assert_select "a.btn[href='/auth/hackclub'][data-turbo=false][data-leave-target=link]", "Let's go"
+      assert_select "form[method=dialog] button[aria-label='Stay here']"
+    end
     assert_equal "new@example.com", login_hint("/auth/hackclub")
+
+    get "/" # back from there, or a reload: don't send them off again
+    assert_select "dialog", 0
+    assert_select "input[type=email][value='new@example.com']"
+    assert_select "input[name=teen][checked]"
   end
 
-  test "picking a plan in the table skips that step, and picking later works too" do
+  test "a plan picked in the table is remembered" do
     get "/"
     assert_select "#plans ~ .tablewrap a[href=?]", "/start?plan=claude_max"
     get "/start?plan=claude_max"
     assert_select "h2", "Claude Max, nice choice!"
-    post "/start", params: { email: "new@example.com", teen: "1" }
-    assert_redirected_to "/start/rules"
+    events = posthog_events { post "/start", params: { email: "new@example.com", teen: "1" } }
+    assert_equal "claude_max", events.first[:properties][:picked_plan]
     reset!
     get "/start?plan=free_money"
     assert_select "h2", "Let's get you a month of AI"
-    post "/start", params: { email: "new@example.com", teen: "1" }
-    get "/start/rules"
-    assert_select "h2", "Here's how you get it"
-    assert_includes response.body, "Build something for 4 hours."
   end
 
-  test "an email that isn't one is asked for again, and no step works without it" do
+  test "an email that isn't one is asked for again" do
     [ "", "me", "a@b c", "#{"a" * 250}@example.com" ].each do |email|
       post "/start", params: { email: email, teen: "1" }
       assert_response :unprocessable_entity
       assert_select "[role=alert]", /doesn't look right/
     end
-    %w[prize rules].each do |step|
-      get "/start/#{step}"
-      assert_redirected_to "/start"
-    end
+    assert_empty Email.all
   end
 
   test "a typed email is saved, encrypted, and kept after they log in" do
@@ -90,8 +89,9 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_select "[role=alert]", /13 to 18/
     assert_select "input[type=email][value='kid@example.com']"
-    get "/start/rules"
-    assert_redirected_to "/start"
+    assert_select "input[name=teen][checked]", 0
+    get "/"
+    assert_select "dialog", 0
     User.create!(hca_id: "old", email: "old@example.com")
     post "/start", params: { email: "old@example.com", teen: "1" }
     assert_empty Email.all
@@ -100,16 +100,15 @@ class HomeTest < ActionDispatch::IntegrationTest
   test "PostHog can follow one person from typing their email to being logged in, without hearing the email" do
     events = posthog_events do
       post "/start", params: { email: "new@example.com", teen: "1" }, headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-      get "/start/rules?plan=claude_pro"
       get "/auth/callback?error=access_denied"
       sign_up
     end
-    assert_equal %w[signup_email_entered signup_rules_viewed login_failed login_started $identify user_logged_in], events.map { |event| event[:event] }
+    assert_equal %w[signup_email_entered login_failed login_started $identify user_logged_in], events.map { |event| event[:event] }
     visitor = events.first[:distinct_id]
     assert_match(/\A\h{8}-/, visitor)
-    assert_equal [ visitor ], events.first(4).map { |event| event[:distinct_id] }.uniq
+    assert_equal [ visitor ], events.first(3).map { |event| event[:distinct_id] }.uniq
     assert_equal [ User.last.id.to_s ], events.last(2).map { |event| event[:distinct_id] }.uniq
-    assert_equal visitor, events[4][:properties]["$anon_distinct_id"]
+    assert_equal visitor, events[3][:properties]["$anon_distinct_id"]
     assert_equal({ device: "phone", app: "Instagram", known: false, "$process_person_profile" => false }, events.first[:properties])
     assert_no_match(/example\.com/, events.to_s)
   end
@@ -153,18 +152,20 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "inside Instagram and the like the button works right there, with a way to a real browser" do
+  test "inside Instagram the window says to come back with the code, and later how to get to a real browser" do
     [ "#{IPHONE} Instagram 350.0.0", "#{ANDROID} Instagram 350.0.0 Android" ].each do |browser|
       reset!
+      get "/", headers: { "User-Agent" => browser }
+      assert_select ".stuck", 0
       post "/start", params: { email: "new@example.com", teen: "1" }, headers: { "User-Agent" => browser }
-      get "/start/rules?plan=claude_pro", headers: { "User-Agent" => browser }
-      assert_select ".signup a.btn[href='/auth/hackclub']", "Sounds good, let's go!"
-      assert_select ".signup .small", /Login not working in Instagram\?/
+      get "/", headers: { "User-Agent" => browser }
+      assert_select "dialog[data-leave-seconds-value='6'] p", /come back to this screen in Instagram/
+      assert_select "dialog a.btn[href='/auth/hackclub']", "Let's go"
+      get "/start?plan=claude_pro", headers: { "User-Agent" => browser }
+      assert_select ".stuck", /Login not working in Instagram\?/
       assert_no_match(/x-safari/, response.body)
-      assert_equal "new@example.com", login_hint("/auth/hackclub")
     end
-    get "/start/rules", headers: { "User-Agent" => "#{ANDROID} Instagram 350.0.0 Android" }
-    url = css_select(".signup .small a").last["href"][%r{\Aintent://(www\.example\.com/auth/hackclub\?.+)#Intent;scheme=http;end\z}, 1]
+    url = css_select(".stuck a").first["href"][%r{\Aintent://(www\.example\.com/auth/hackclub\?.+)#Intent;scheme=http;end\z}, 1]
     assert_not_includes CGI.unescape(url), "new@example.com"
     assert_includes url, "from=Instagram&plan=claude_pro"
     reset! # the other browser doesn't have their session
@@ -172,8 +173,9 @@ class HomeTest < ActionDispatch::IntegrationTest
     [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
       reset!
       post "/start", params: { email: "new@example.com", teen: "1" }
-      get "/start/rules", headers: { "User-Agent" => browser }
-      assert_select ".signup p", { text: /Login not working/, count: 0 }, browser
+      get "/", headers: { "User-Agent" => browser }
+      assert_select "dialog p", { text: /come back to this screen/, count: 0 }, browser
+      assert_select ".stuck", 0, browser
     end
   end
 
@@ -202,6 +204,11 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Clanker ended on January 15"
     assert_select ".home a[href^='/start'], .home form.email", 0
     assert_select ".signup-bar", 0
+    travel_to(Time.utc(2027, 1, 16, 13)) do
+      post "/start", params: { email: "new@example.com", teen: "1" }
+      follow_redirect!
+    end
+    assert_select "dialog", 0
   end
 
   test "only brags about numbers worth bragging about" do

@@ -8,7 +8,9 @@
     <%= render "projects/plan_select", form: form, plan: plan %>
   <% end %>
   <p class="hint">Not sure? Go with a $20 plan. Bigger ones take more hours.</p>
-  <div class="row"><%= form.submit "Next", class: "btn main" %></div>
+  <div class="row"><%= form.submit "Next", class: "btn main" %>
+    <%# Comes after the name field, so its name wins over whatever's in there. %>
+    <%= form.button "I'll name it later", name: "project[name]", value: "My first project", class: "btn", formnovalidate: true %></div>
 <% end %>
 <details class="help">
   <summary>No idea what to build?</summary>
@@ -19,5 +21,4 @@
     <li>A Discord or Slack bot that does one silly thing well</li>
     <li>A tool that fixes something annoying</li>
   </ul>
-  <p>Still thinking? Call it "My first project" for now.</p>
 </details>

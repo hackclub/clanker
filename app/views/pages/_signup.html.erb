@@ -1,6 +1,0 @@
-<%# The sign-up button, and a way out for when an app's browser loses the login. The real browser doesn't have their
-    session, so what they've told us is in the link. %>
-<p><%= signup_link text, class: "btn main big" %></p>
-<% if (app = in_app_browser) %>
-  <p class="small">Login not working in <%= app %>? <% if android? %><%= link_to "Open it in your browser", outside_app_url(login_url(plan: picked_plan&.key, from: app, email_token: EmailToken.write(session[:email]))), rel: "nofollow", data: { turbo: false } %>.<% else %>Tap the menu in the corner and open this page in Safari.<% end %></p>
-<% end %>

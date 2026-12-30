@@ -38,7 +38,7 @@ module ApplicationHelper
   end
 
   # A link straight to Hack Club's login. It always works where they are: Instagram on iPhone ignores links that open
-  # Safari, so a button like that does nothing. pages/_signup says how to get to a real browser if the login fails.
+  # Safari, so a button like that does nothing. start/_email says how to get to a real browser if the login fails.
   def signup_link(text, **options) = link_to(text, login_path, rel: "nofollow", data: { turbo: false }, **options)
 
   # Hack Club's "How To Set Up Hackatime", the video Hackatime's own setup shows, and where each part starts in seconds.
@@ -57,6 +57,16 @@ module ApplicationHelper
     when /Linux/ then HACKATIME_VIDEO_PARTS["Linux"]
     else 0
     end
+  end
+
+  SLACK_JOIN = "https://hackclub.com/slack"
+  SLACK_CHANNEL = "https://hackclub.slack.com/archives/C09M5FNQN0Y" # #clankers
+
+  # Where to get help. The channel's link is a dead end for people who aren't in the Slack yet, so they get told to join.
+  def slack_channel
+    channel = link_to("#clankers", SLACK_CHANNEL, target: "_blank", rel: "noopener")
+    return channel if current_user&.slack_id.present?
+    safe_join([ channel, " on Slack (", link_to("join here", SLACK_JOIN, target: "_blank", rel: "noopener"), " first)" ])
   end
 
   # One line of the "get these ready" list, ticked off or not.

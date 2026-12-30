@@ -1,0 +1,22 @@
+<%# Shows for a few seconds after someone types their email, so the jump to Hack Club Auth isn't a surprise. Then
+    leave_controller.js sends them there. Without JavaScript it waits for the button. %>
+<% app = in_app_browser %>
+<% seconds = app ? 6 : 4 %>
+<dialog open class="dialog leaving" aria-labelledby="leaving-title" data-turbo-temporary
+  data-controller="leave" data-leave-seconds-value="<%= seconds %>" data-action="close->leave#stop" style="--seconds: <%= seconds %>s">
+  <div class="titlebar">
+    <span class="name" id="leaving-title">Taking you to Hack Club...</span>
+    <form method="dialog" class="winbtns"><button aria-label="Stay here">X</button></form>
+  </div>
+  <div class="body">
+    <p>Your account's made there. It's free and quick:</p>
+    <ol>
+      <li>Add your name and birthday.</li>
+      <li>Type in the code they send to <b class="ph-no-capture"><%= session[:email] %></b>.</li>
+      <li>You're in!</li>
+    </ol>
+    <% if app %><p><b>Get the code from your email, then come back to this screen in <%= app %>.</b></p><% end %>
+    <div class="loading" aria-hidden="true"><div></div></div>
+    <p><%= signup_link "Let's go", class: "btn main big", autofocus: true, data: { turbo: false, leave_target: "link", action: "leave#stop" } %></p>
+  </div>
+</dialog>

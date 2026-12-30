@@ -7,7 +7,7 @@
   <% when "pending" %>
     An age check (in review, usually takes about a day)
   <% when "ineligible" %>
-    An age check. Hack Club couldn't verify you. If that's a mistake, <a href="https://hackclub.com/slack">ask in Slack</a>.
+    An age check. Hack Club couldn't verify you. If that's a mistake, ask in <%= slack_channel %>.
   <% else %>
     An age check. It can take a day, so <a href="<%= Providers.hack_club_verify_url(back) %>">do it now</a>.
   <% end %>

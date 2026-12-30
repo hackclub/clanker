@@ -3,8 +3,12 @@
   <%= form.label :email, "What's your email?" %>
   <div class="row">
     <%= form.email_field :email, value: params[:email].presence || session[:email], required: true, maxlength: 254, autocomplete: "email", placeholder: "you@example.com" %>
-    <label class="check"><%= check_box_tag :teen, "1", params[:teen] == "1", required: true %> I'm 13 to 18</label>
+    <label class="check"><%= check_box_tag :teen, "1", params[:teen] == "1" || session[:email].present?, required: true %> I'm 13 to 18</label>
     <%= form.submit text, name: nil, class: "btn main big" %>
   </div>
   <p class="small">We'll save your email so we can remind you if you don't finish. <a href="https://hackclub.com/privacy-and-terms" target="_blank" rel="noopener">Privacy</a></p>
+  <%# Second time here, so the login may have gone wrong. The other browser doesn't have their session: it's all in the link. %>
+  <% if session[:email].present? && (app = in_app_browser) %>
+    <p class="small stuck">Login not working in <%= app %>? <% if android? %><%= link_to "Open it in your browser", outside_app_url(login_url(plan: picked_plan&.key, from: app, email_token: EmailToken.write(session[:email]))), rel: "nofollow", data: { turbo: false } %>.<% else %>Tap the menu in the corner and open this page in Safari.<% end %></p>
+  <% end %>
 <% end %>

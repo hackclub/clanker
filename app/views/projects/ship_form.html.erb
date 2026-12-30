@@ -46,7 +46,7 @@
   <% when "pending" %>
     <p class="flash">Hack Club is reviewing your ID. That usually takes a day or so, and you'll get an email. Come back and ship then; your project and hours are saved.</p>
   <% when "ineligible" %>
-    <p class="flash">Hack Club couldn't verify you as eligible (programs are for people 18 and under), so this project can't be shipped. If that's a mistake, ask in the Hack Club Slack.</p>
+    <p class="flash">Hack Club couldn't verify you as eligible (programs are for people 18 and under), so this project can't be shipped. If that's a mistake, ask in <%= slack_channel %>.</p>
   <% else %>
     <p><%= tag.button "Verify your age with Hack Club", name: "then", value: "verify", formnovalidate: true, class: "btn main" %></p>
     <p class="hint">Takes a couple of minutes with a school or government ID. We'll save this page, and you'll come right back to it.</p>

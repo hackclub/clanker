@@ -66,17 +66,20 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 
 ## The home page
 
-People sign up in four steps: their email, the AI they want, how it works, and then Hack Club Auth
-(`app/controllers/start_controller.rb`). The email goes along as `login_hint`, so it's filled in there already.
-It's also saved, encrypted, so we can remind people who stop halfway (the `emails` table, `app/models/email.rb`). Emails are never
-deleted. Admins see the ones without an account on `/admin/users`. Nothing sends reminders yet. People have to say
-they're 13 to 18 first, because US law is stricter about younger children. An email we know skips to the login. Pressing a
-plan in the table skips the second step. People who are logged in see their next step instead (`app/models/nudge.rb`).
+People sign up with their email, right on the home page (`app/controllers/start_controller.rb`). Then a window says what
+happens next (`app/views/pages/_leaving.html.erb`), and after 4 seconds it sends them to Hack Club Auth. The email goes along
+as `login_hint`, so it's filled in there already. An email we know skips the window. They pick their AI when they name their
+project, unless they already did in the plan table. People who are logged in see their next step instead (`app/models/nudge.rb`).
+
+The email is also saved, encrypted, so we can remind people who stop halfway (the `emails` table, `app/models/email.rb`).
+Emails are never deleted. Admins see the ones without an account on `/admin/users`. Nothing sends reminders yet. People have
+to say they're 13 to 18 first, because US law is stricter about younger children.
 
 Most visitors come from Instagram, whose built-in browser can lose logins: Hack Club Auth emails a code that only works in
-the browser it was asked for in. We tried opening Safari from the button, but nothing
-happens in Instagram on iPhones, so the button always logs in right there. In Instagram, Facebook, Threads, Snapchat and TikTok, a line
-under it says how to get to a real browser (`app/views/pages/_signup.html.erb`).
+the browser it was asked for in. We tried opening Safari from the button, but nothing happens in Instagram on iPhones, so the
+login always starts right there. In Instagram, Facebook, Threads, Snapchat and TikTok the window says to come back with the
+code (and stays 2 seconds longer), and someone who's back at the email box sees how to get to a real browser
+(`app/views/start/_email.html.erb`).
 
 PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
 they switched browsers). Compare its count with how many people pressed the button inside the app.
@@ -89,14 +92,14 @@ current step is open. Naming comes first because it works on a phone. Setting up
 goes through its editor setup (`hackatime.hackclub.com/setup`) before it sends them back.
 
 So on a phone, the steps that need a computer are replaced by one screen (`app/views/projects/_handoff.html.erb`) for
-sending themselves a link to `/continue`, and for doing the age check and address. Visits to `/continue` in PostHog show how many
+emailing themselves a link to `/continue` (see [Emails](#emails)), and for doing the age check and address. Visits to `/continue` in PostHog show how many
 people make it to their computer. To see it on yours, use the phone view in your browser's developer tools and reload.
 
 ## The funnel
 
 The server tells PostHog about each step, because ad blockers hide about a third of people's browsers from it:
-`signup_email_entered`, `signup_rules_viewed`, `login_started`, `user_logged_in` (or `login_failed`, with a `reason`),
-`project_created`, `hackatime_linked`, `coding_started` (15 minutes tracked), `hours_reached`, `ship_page_opened` (with
+`signup_email_entered`, `login_started`, `user_logged_in` (or `login_failed`, with a `reason`),
+`project_created`, `computer_link_sent` (a phone emailed itself the link), `hackatime_linked`, `coding_started` (15 minutes tracked), `hours_reached`, `ship_page_opened` (with
 what's still missing) and `project_shipped`. Each one says the `device` and, inside something like Instagram, the `app`.
 `coding_started` and `hours_reached` are sent when someone opens a page here, so they can be late.
 `hackatime_project_picked` is the first pick, when it wasn't made while creating the project.
@@ -205,6 +208,20 @@ To turn it on, make a [personal access token](https://airtable.com/create/tokens
 and `data.records:write`, and add it to credentials as `airtable.api_key` or to the host as `AIRTABLE_API_KEY`.
 A new column has to be made in Airtable before it's added to `AirtableMirror::FIELDS`.
 
+## Emails
+
+Emails go out through [Loops](https://loops.so) as transactional emails (`app/services/loops.rb`): one email to one person,
+who isn't added to a mailing list. The wording lives in Loops, with links to the live site. There's one so far:
+
+| Email | When | Variables | Credential |
+|---|---|---|---|
+| Computer link | Someone on a phone presses "Email me the link" | `projectName`, `planName` | `loops.computer_link_id` |
+
+To turn it on, make and publish the email in Loops with exactly those variables, then add its Transactional ID and an API
+key to credentials as `loops.computer_link_id` and `loops.api_key`, or to the host as `LOOPS_COMPUTER_LINK_ID` and
+`LOOPS_API_KEY`. Without both, the phone's share menu is the main button instead. Development sends real emails too once
+they're set, except to `/dev_login`'s `@example.com` address, which Loops accepts but never delivers.
+
 ## Not built yet
 
-- Sending approved projects to the Unified YSWS Database automatically (use the CSV), and emailing people.
+- Sending approved projects to the Unified YSWS Database automatically (use the CSV), and reminder emails.

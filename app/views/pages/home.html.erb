@@ -8,6 +8,7 @@
 <% if Clanker.closed? %>
   <p class="flash"><b>Clanker ended on <%= Clanker::DEADLINE.strftime("%B %-d") %>.</b> See what else is on at <a href="https://hackclub.com" target="_blank" rel="noopener">hackclub.com</a>.</p>
 <% elsif !current_user %>
+  <% if flash[:leaving] %><%= render "leaving" %><% end %>
   <div class="start-here" data-follow-target="button"><%= render "start/email", text: "Click here to start!" %></div>
   <p class="small"><b><%= time_left %></b> Ends <%= Clanker::DEADLINE.strftime("%B %-d") %>. Open to ages 13 to 18.<% if phone? %> Sign up on your phone now, build on a computer later.<% end %></p>
 <% end %>
@@ -86,20 +87,20 @@
   <dt>How much does it cost?</dt>
   <dd>100% free. We pay for the plan.</dd>
   <dt>I've never built anything. Can I still do this?</dt>
-  <dd>Yes! Pick something small you'd actually use: a website, a game, a bot, a tool. Four hours is enough to make something real, and people in the <a href="https://hackclub.com/slack" target="_blank" rel="noopener">Hack Club Slack</a> will help if you get stuck.</dd>
+  <dd>Yes! Pick something small you'd actually use: a website, a game, a bot, a tool. Four hours is enough to make something real, and if you get stuck, ask in <%= slack_channel %>.</dd>
   <dt>What types of projects count?</dt>
   <dd>All kinds of technical projects, as long as it's open source!</dd>
   <dt>What's Hackatime?</dt>
   <dd>A free tool that counts how long you spend coding. You add a small plugin to your code editor and it keeps track. We walk you through it after you log in.</dd>
   <dt>I've got more questions...</dt>
-  <dd>Ask in the <a href="https://hackclub.com/slack" target="_blank" rel="noopener">Hack Club Slack</a>!</dd>
+  <dd>Ask in <%= slack_channel %>!</dd>
 </dl>
 
 <% unless current_user || Clanker.closed? %>
   <%# On phones this follows them down the page. %>
   <div class="signup-bar" data-follow-target="bar">
     <span><b>4 hours = $20 of AI</b><br><span class="small"><%= time_left %></span></span>
-    <%= link_to "Get started", start_path, class: "btn main" %>
+    <%= link_to "Get started", "#email", class: "btn main" %>
   </div>
 <% end %>
 

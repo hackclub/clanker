@@ -62,8 +62,14 @@ class ProjectsController < ApplicationController
   def sync
     if !current_user.hackatime_connected?
       redirect_to projects_path, alert: "Link Hackatime first."
-    elsif sync_projects(current_user.projects)
-      redirect_to projects_path, notice: "Hours refreshed."
+      return
+    end
+    projects = current_user.projects.to_a
+    before = projects.sum(&:plan_seconds)
+    if sync_projects(projects)
+      gained = projects.sum(&:plan_seconds) - before
+      redirect_to projects_path, notice: (gained >= 60 ? "#{helpers.duration(gained)} more since the last check!" :
+        "Checked. No new time yet. Keep coding, it can take a few minutes to show up.")
     else
       redirect_to projects_path, alert: "Couldn't reach Hackatime just now. Try again in a minute."
     end
@@ -170,7 +176,7 @@ class ProjectsController < ApplicationController
     refresh_identity
     problem =
       if current_user.hackatime_banned?
-        "Your Hackatime account is banned, so its hours can't be used here. Ask in Slack if you think that's a mistake."
+        "Your Hackatime account is banned, so its hours can't be used here. Ask in #clankers on Slack if you think that's a mistake."
       elsif !@project.ready? && !test_ship?
         "Not yet: you need #{@project.hours_needed} hours and you have #{@project.hours}#{" (AI coding counts for a third)" if @project.ai_seconds.to_i.positive?}."
       end

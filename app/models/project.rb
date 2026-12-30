@@ -65,6 +65,8 @@ class Project < ApplicationRecord
   # What the plan is judged by. Projects shipped before AI coding counted for a third keep all their hours.
   def plan_seconds = plan_by_tracked_hours? ? seconds : counted_seconds
   def hours = (plan_seconds / 3600.0).floor(1)
+  # Rounded up to a whole minute, so it never says 0m to go too early.
+  def seconds_left = [ ((hours_needed * 3600 - plan_seconds) / 60.0).ceil * 60, 0 ].max
   def percent = [ (plan_seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
   def ready? = hackatime_projects.any? && plan_seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?

@@ -1,11 +1,11 @@
-# Signing up: their email, the AI they want, the rules, and then Hack Club Auth, which gets the email so they don't type
-# it twice. The email is saved (Email), so we can remind people who stop halfway.
+# Signing up: their email, a window on the home page that says what's next (pages/_leaving), and then Hack Club Auth, which
+# gets the email so they don't type it twice. The email is saved (Email), so we can remind people who stop halfway.
+# The home page has the same form. This page is for plan links, mistakes, and logins that failed.
 class StartController < ApplicationController
   rate_limit to: 20, within: 1.minute, only: :create, with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
 
   before_action { redirect_to projects_path if current_user }
   before_action { session[:plan] = params[:plan] if Plan.keys.include?(params[:plan]) }
-  before_action(only: [ :prize, :rules ]) { redirect_to start_path if session[:email].blank? }
 
   def show
   end
@@ -26,18 +26,11 @@ class StartController < ApplicationController
     session[:email] = email
     known = User.exists?([ "lower(email) = ?", email ])
     capture_event("signup_email_entered", { known: known, picked_plan: session[:plan] }.compact)
-    if known # they've seen all this
+    if known # nothing to explain
       redirect_to login_path
     else
       Email.remember(email)
-      redirect_to picked_plan ? start_rules_path : start_prize_path
+      redirect_to root_path, flash: { leaving: true }
     end
-  end
-
-  def prize
-  end
-
-  def rules
-    capture_event("signup_rules_viewed", { picked_plan: session[:plan] }.compact)
   end
 end

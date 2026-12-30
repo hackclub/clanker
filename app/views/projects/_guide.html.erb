@@ -1,7 +1,7 @@
 <%# The first project, one step at a time. Only the current step is open, so there's only ever one thing to do. %>
 <% project = guide.project %>
 <h2 style="margin-top: 0 !important">Let's get you <%= (project&.plan_info || picked_plan)&.name || "a month of AI" %></h2>
-<p>Step <b><%= guide.number %></b> of <b><%= Onboarding::STEPS.size %></b>. Stuck? <a href="https://hackclub.com/slack">Ask in Slack</a>.</p>
+<p>Step <b><%= guide.number %></b> of <b><%= Onboarding::STEPS.size %></b>. Stuck? Ask in <%= slack_channel %>.</p>
 
 <ol class="steps">
   <% Onboarding::STEPS.each do |step| %>

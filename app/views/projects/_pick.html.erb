@@ -14,5 +14,5 @@
     <li>After a minute or two, check here.</li>
   </ol>
   <p><%= link_to "Check for my project", projects_path, class: "btn main" %></p>
-  <p class="hint"><% if @pickable.nil? %>We couldn't reach Hackatime. Try again in a minute.<% else %>Nothing from Hackatime yet. If it's been a few minutes, <a href="https://hackatime.hackclub.com/setup" target="_blank" rel="noopener">redo the editor setup</a> or <a href="https://hackclub.com/slack">ask in Slack</a>.<% end %></p>
+  <p class="hint"><% if @pickable.nil? %>We couldn't reach Hackatime. Try again in a minute.<% else %>Nothing from Hackatime yet. If it's been a few minutes, <a href="https://hackatime.hackclub.com/setup" target="_blank" rel="noopener">redo the editor setup</a> or ask in <%= slack_channel %>.<% end %></p>
 <% end %>

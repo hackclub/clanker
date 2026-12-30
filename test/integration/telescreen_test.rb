@@ -129,7 +129,7 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     as @maker
     get "/projects"
-    assert_includes response.body, "We'll review it"
+    assert_includes response.body, "Now it's our turn!"
     [ "Approved", "Nice robot", "raud" ].each { |word| assert_not_includes response.body, word }
   end
 

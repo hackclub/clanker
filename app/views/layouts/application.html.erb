@@ -36,9 +36,9 @@
     <% if current_user %>
       <a href="<%= projects_path %>"><u>Y</u>our projects</a>
     <% else %>
-      <a href="<%= start_path %>"><u>S</u>tart</a>
+      <a href="<%= root_path %>#email"><u>S</u>tart</a>
     <% end %>
-    <a href="https://hackclub.com/slack">H<u>e</u>lp</a>
+    <a href="<%= current_user&.slack_id.present? ? ApplicationHelper::SLACK_CHANNEL : ApplicationHelper::SLACK_JOIN %>">H<u>e</u>lp</a>
   </nav>
   <div class="location" aria-hidden="true">
     <span>Location:</span>

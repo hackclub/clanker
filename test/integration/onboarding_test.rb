@@ -28,6 +28,19 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select ".steps .current .on-phone"
   end
 
+  test "help links go to the channel, and to joining the Slack for people who aren't in it" do
+    channel, join = "a[href='https://hackclub.slack.com/archives/C09M5FNQN0Y']", "a[href='https://hackclub.com/slack']"
+    get "/projects"
+    assert_select "main #{channel}", "#clankers"
+    assert_select "main #{join}", "join here"
+    assert_select ".menubar #{join}", 1
+    @maker.update!(slack_id: "UMAKER")
+    get "/projects"
+    assert_select "main #{channel}", "#clankers"
+    assert_select join, 0
+    assert_select ".menubar #{channel}", 1
+  end
+
   test "the Hackatime step has the setup video, starting at the part for their computer" do
     make_project
     { "Windows NT 10.0; Win64; x64" => 54, "Macintosh; Intel Mac OS X 10_15_7" => 219, "X11; Linux x86_64" => 378, "X11; CrOS x86_64 14541.0.0" => 557,
@@ -48,7 +61,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_step 1, "Name your project"
 
     make_project(name: "Robot & Co")
-    get "/projects", headers: PHONE
+    stub(Loops, :on?, ->(_) { false }) { get "/projects", headers: PHONE }
     assert_response :success
     assert_select ".steps", 0
     assert_select "[data-controller=share][data-share-url-value='http://www.example.com/continue']" do
@@ -64,6 +77,61 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_step 2, "Set up Hackatime"
     get "/projects"
     assert_step 2, "Set up Hackatime"
+  end
+
+  test "a phone gets the link emailed to the address on their account, and nowhere else" do
+    @maker.update!(email: "maker@example.com")
+    make_project
+    sent, events = [], []
+    capture = ->(**event) { events << event }
+    with_loops(200, sent) do
+      get "/projects", headers: PHONE
+      assert_select "form[action='/continue'][method=post] button", "Email me the link"
+      assert_select "b.ph-no-capture", "maker@example.com"
+      assert_select "button[data-action='share#send']", "Send it another way"
+      assert_select "a[href^='mailto:']", 0
+
+      stub(PostHog, :capture, capture) { post "/continue", params: { email: "someone@else.com" }, headers: PHONE }
+    end
+    assert_redirected_to "/projects"
+    assert_match "Sent!", flash[:notice]
+
+    assert_equal 1, sent.size
+    assert_equal "Bearer test-key", sent.first["Authorization"]
+    assert_equal({ "transactionalId" => "test-id", "email" => "maker@example.com", "addToAudience" => false,
+      "dataVariables" => { "projectName" => "Robot", "planName" => "Claude Pro" } }, JSON.parse(sent.first.body))
+    assert_equal [ "computer_link_sent" ], events.map { |event| event[:event] }
+    assert_no_match "maker@example.com", events.to_s
+  end
+
+  test "an email that doesn't send says so, and the other ways still work" do
+    @maker.update!(email: "maker@example.com")
+    make_project
+    [ 400, 401, 404, 429, 500, nil ].each do |code|
+      with_loops(code, []) do
+        post "/continue", headers: PHONE
+        assert_redirected_to "/projects"
+        assert_nil flash[:notice], code.to_s
+        assert_match "didn't send", flash[:alert], code.to_s
+        get "/projects", headers: PHONE
+        assert_select "button[data-action='share#send']"
+      end
+    end
+  end
+
+  test "no email goes out without an account, a project or an address" do
+    sent = []
+    with_loops(200, sent) do
+      post "/continue"
+      make_project
+      post "/continue" # their account has no email
+      get "/projects", headers: PHONE
+      assert_select "form[action='/continue']", 0
+      ApplicationController.define_method(:current_user) { nil }
+      post "/continue"
+      assert_redirected_to "/start"
+    end
+    assert_empty sent
   end
 
   ADDRESS = { address_line1: "15 Falls Road", city: "Shelburne", postal_code: "05482", country: "US" }.freeze
@@ -185,6 +253,46 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "in review, usually takes about a day"
   end
 
+  test "a project can be named later" do
+    get "/projects"
+    assert_select ".steps .current form button[formnovalidate][name='project[name]'][value='My first project']", "I'll name it later"
+    # What a browser sends: the empty field, then the button that was pressed.
+    post "/projects", params: "project[name]=&project[plan]=claude_pro&project[name]=My+first+project"
+    assert_redirected_to "/projects"
+    assert_equal "My first project", @maker.projects.sole.name
+  end
+
+  test "hours show minutes, what's left and when they were checked" do
+    link_hackatime
+    project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 4350, ai_seconds: 0, synced_at: Time.current)
+    get "/projects"
+    assert_select "p", /1h 12m of 4 hours, 2h 48m to go/
+    assert_select "p", "Last checked: just now"
+    { 4350 => /No new time yet/, 4380 => /No new time yet/, 5100 => /\A12m more since the last check!/ }.each do |seconds, message|
+      with_hackatime("robot" => seconds) { post "/projects/sync" }
+      assert_match message, flash[:notice], seconds.to_s
+    end
+    with_hackatime(OauthClient::Error) { post "/projects/sync" }
+    assert_match "Couldn't reach Hackatime", flash[:alert]
+    project.update!(tracked_seconds: 4 * 3600 - 1, synced_at: Time.current)
+    get "/projects"
+    assert_select "p", /3h 59m of 4 hours, 1m to go/
+  end
+
+  test "after shipping, says what happens next without asking for anything" do
+    link_hackatime
+    project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, shipped_at: Time.current)
+    get "/projects"
+    assert_select ".project", /Now it's our turn!/
+    assert_select ".project ol li", 3
+    assert_select ".project ol", /about a week/
+    assert_select ".project ol", /month of Claude Pro/
+    assert_select "form[action='/projects/sync']", 0
+    project.update!(fulfilled_at: Time.current)
+    get "/projects"
+    assert_select ".project ol", 0
+  end
+
   test "enough hours means it's time to ship" do
     link_hackatime
     project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, ai_seconds: 0, synced_at: Time.current)
@@ -245,6 +353,16 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   def with_hackatime(totals, &block)
     stats = ->(_) { totals.is_a?(Hash) ? { totals: totals, trust_level: "blue" } : raise(totals, "offline") }
     stub(Providers, :hackatime_stats, stats) { stub(Providers, :hackatime_ai_seconds, ->(*) { 0 }, &block) }
+  end
+
+  # A stand-in for Loops that answers with this code, or can't be reached without one.
+  def with_loops(code, sent, &block)
+    answer = lambda do |request|
+      sent << request
+      raise Loops::Error, "Couldn't reach Loops" unless code
+      Net::HTTPResponse::CODE_TO_OBJ[code.to_s].new("1.1", code.to_s, "")
+    end
+    stub(Loops, :setting, ->(name) { { api_key: "test-key", computer_link_id: "test-id" }.fetch(name) }) { stub(Loops, :perform, answer, &block) }
   end
 
   def stub(object, name, answer)

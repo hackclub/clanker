@@ -2,9 +2,8 @@ Rails.application.routes.draw do
   root "pages#home"
   get "start", to: "start#show"
   post "start", to: "start#create"
-  get "start/prize", to: "start#prize"
-  get "start/rules", to: "start#rules"
   get "continue", to: "pages#continue" # the link people send from their phone to their computer
+  post "continue", to: "computer_links#create", as: :computer_link # emails it to them
 
   get "auth/hackclub", to: "sessions#new", as: :login
   get "auth/callback", to: "sessions#callback"

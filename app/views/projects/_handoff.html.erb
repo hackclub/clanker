@@ -14,10 +14,18 @@
       <path fill="#404040" d="M108 4h44v32h-44z"/><path fill="#c0c0c0" d="M110 6h40v28h-40z"/><path fill="#008080" d="M114 9h32v21h-32z"/><path fill="#404040" d="M124 36h12v4h-12zM114 40h32v5h-32z"/><path fill="#c0c0c0" d="M116 41h28v3h-28z"/><path fill="#00a000" d="M144 31h3v2h-3z"/>
     </svg>
     <p><b><%= project.name %></b>, going for <b><%= project.plan_info.name %></b>. <%= link_to "Change", edit_project_path(project) %></p>
-    <button type="button" class="btn main big" data-action="share#send">Send myself the link</button>
-    <p class="small" role="status" data-share-target="status"></p>
     <%# Their address stays out of PostHog. %>
-    <p class="small">Or <a class="ph-no-capture" data-turbo="false" href="mailto:<%= ERB::Util.url_encode(current_user.email.to_s) %>?subject=<%= ERB::Util.url_encode("Finish setting up #{project.name}") %>&amp;body=<%= ERB::Util.url_encode("#{message}\n\n#{continue_url}") %>">email it to yourself</a>, or go to:</p>
+    <% if current_user.email.present? && Loops.on?(:computer_link) %>
+      <%= button_to "Email me the link", computer_link_path, class: "btn main big", data: { turbo_submits_with: "Sending..." } %>
+      <p class="small">It goes to <b class="ph-no-capture"><%= current_user.email %></b>.</p>
+      <p><button type="button" class="btn" data-action="share#send">Send it another way</button></p>
+      <p class="small" role="status" data-share-target="status"></p>
+      <p class="small">Or go to:</p>
+    <% else %>
+      <button type="button" class="btn main big" data-action="share#send">Send myself the link</button>
+      <p class="small" role="status" data-share-target="status"></p>
+      <p class="small">Or <a class="ph-no-capture" data-turbo="false" href="mailto:<%= ERB::Util.url_encode(current_user.email.to_s) %>?subject=<%= ERB::Util.url_encode("Finish setting up #{project.name}") %>&amp;body=<%= ERB::Util.url_encode("#{message}\n\n#{continue_url}") %>">email it to yourself</a>, or go to:</p>
+    <% end %>
     <p class="address"><code data-share-target="address"><%= continue_url.sub(%r{\Ahttps?://}, "") %></code></p>
   </div>
 <% end %>
@@ -33,5 +41,5 @@
 <p class="small">
   <% unless guide.done?(:hackatime) %>Already use Hackatime? <%= link_to "Link it now", hackatime_connect_path, data: { turbo: false } %>.<br><% end %>
   On a computer? <%= link_to "See all the steps", projects_path(steps: "all") %>.<br>
-  Questions? <a href="https://hackclub.com/slack">Ask in Slack</a>.
+  Questions? Ask in <%= slack_channel %>.
 </p>
