@@ -71,9 +71,10 @@ People sign up in four steps: their email, the AI they want, how it works, and t
 saved until they're in: the email and the pick are only in the session. An email we know skips to the login. Pressing a
 plan in the table skips the second step. People who are logged in see their next step instead (`app/models/nudge.rb`).
 
-Most visitors come from Instagram, whose built-in browser loses logins: Hack Club Auth emails a code that only works in
-the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the last button opens the phone's
-real browser (`signup_link` in `app/helpers/application_helper.rb`), with the email encrypted in the link.
+Most visitors come from Instagram, whose built-in browser can lose logins: Hack Club Auth emails a code that only works in
+the browser it was asked for in. We tried opening Safari from the button, but nothing
+happens in Instagram on iPhones, so the button always logs in right there. In Instagram, Facebook, Threads, Snapchat and TikTok, a line
+under it says how to get to a real browser (`app/views/pages/_signup.html.erb`).
 
 PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
 they switched browsers). Compare its count with how many people pressed the button inside the app.

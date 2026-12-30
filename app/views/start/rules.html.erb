@@ -18,7 +18,7 @@
   <div class="titlebar"><span class="name">Last thing: your Hack Club account</span></div>
   <div class="body">
     <p>Add your name and birthday, then type in the code they send to <b class="ph-no-capture"><%= session[:email] %></b>. <%= link_to "Wrong email?", start_path, class: "small" %></p>
-    <%= render "pages/signup", text: (in_app_browser ? "Continue in #{real_browser}" : "Sounds good, let's go!") %>
+    <%= render "pages/signup", text: "Sounds good, let's go!" %>
   </div>
 </section>
 <p class="small on-phone">Sign up on your phone now, build on a computer later.</p>

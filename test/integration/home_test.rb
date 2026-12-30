@@ -67,8 +67,6 @@ class HomeTest < ActionDispatch::IntegrationTest
     post "/start", params: { email: "old@example.com" }
     assert_redirected_to "/auth/hackclub"
     assert_equal "old@example.com", login_hint("/auth/hackclub")
-    post "/start", params: { email: "old@example.com" }, headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-    assert_select "a.btn[href^='x-safari-']", "Log in with Safari"
   end
 
   test "the AI they picked is still picked after signing up" do
@@ -92,26 +90,27 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "inside Instagram and the like it opens the phone's real browser, and takes the email along" do
-    { "#{IPHONE} Instagram 350.0.0" => %r{\Ax-safari-(http://www\.example\.com/auth/hackclub\?.+)\z},
-      "#{ANDROID} Instagram 350.0.0 Android" => %r{\Aintent://(www\.example\.com/auth/hackclub\?.+)#Intent;scheme=http;end\z} }.each do |browser, address|
+  test "inside Instagram and the like the button works right there, with a way to a real browser" do
+    [ "#{IPHONE} Instagram 350.0.0", "#{ANDROID} Instagram 350.0.0 Android" ].each do |browser|
       reset!
       post "/start", params: { email: "new@example.com" }, headers: { "User-Agent" => browser }
       get "/start/rules?plan=claude_pro", headers: { "User-Agent" => browser }
-      assert_select ".signup a[href='/auth/hackclub']", "Stay in Instagram"
-      link = css_select(".signup a.btn").first
-      assert_match(/\AContinue in (Safari|your browser)\z/, link.text)
-      url = link["href"][address, 1]
-      assert_not_includes CGI.unescape(url), "new@example.com"
-      assert_includes url, "from=Instagram&plan=claude_pro"
-      reset! # the other browser doesn't have their session
-      assert_equal "new@example.com", login_hint("/auth/hackclub?#{url.split("?").last}")
+      assert_select ".signup a.btn[href='/auth/hackclub']", "Sounds good, let's go!"
+      assert_select ".signup .small", /Login not working in Instagram\?/
+      assert_no_match(/x-safari/, response.body)
+      assert_equal "new@example.com", login_hint("/auth/hackclub")
     end
+    get "/start/rules", headers: { "User-Agent" => "#{ANDROID} Instagram 350.0.0 Android" }
+    url = css_select(".signup .small a").last["href"][%r{\Aintent://(www\.example\.com/auth/hackclub\?.+)#Intent;scheme=http;end\z}, 1]
+    assert_not_includes CGI.unescape(url), "new@example.com"
+    assert_includes url, "from=Instagram&plan=claude_pro"
+    reset! # the other browser doesn't have their session
+    assert_equal "new@example.com", login_hint("/auth/hackclub?#{url.split("?").last}")
     [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
       reset!
       post "/start", params: { email: "new@example.com" }
       get "/start/rules", headers: { "User-Agent" => browser }
-      assert_select ".signup a.btn[href='/auth/hackclub']", 1, browser
+      assert_select ".signup p", { text: /Login not working/, count: 0 }, browser
     end
   end
 

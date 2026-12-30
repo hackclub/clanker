@@ -19,8 +19,7 @@ class StartController < ApplicationController
 
     session[:email] = email
     if User.exists?([ "lower(email) = ?", email ]) # they've seen all this
-      # Only a tap can open their real browser, so inside an app they get a button.
-      helpers.in_app_browser ? render(:welcome_back) : redirect_to(login_path)
+      redirect_to login_path
     else
       redirect_to picked_plan ? start_rules_path : start_prize_path
     end
