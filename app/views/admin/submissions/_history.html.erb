@@ -5,7 +5,7 @@
   <% else %>
     <% details = entry.details %>
     <b><%= { "approved" => "Approved", "sent_back" => "Sent back", "rejected_for_good" => "Rejected for good", "escalated" => "Sent to second review",
-             "returned_to_queue" => "Returned to the queue", "paid" => "Paid", "note_updated" => "Changed the project notes",
+             "returned_to_queue" => "Returned to the queue", "fraud_cleared" => "Fraud check cleared", "paid" => "Paid", "note_updated" => "Changed the project notes",
              "telescreen_sent" => "Sent to Telescreen", "telescreen_result" => "Telescreen's result: #{details["result"].to_s.humanize.downcase}",
              "telescreen_reopened" => "Telescreen is checking it again",
              "claude_reviewed" => "Reviewed by Claude: #{{ "approved" => "would approve", "rejected" => "would send back", "manual_review" => "needs a person" }[details["outcome"]]}" }[entry.action] %></b>

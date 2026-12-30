@@ -111,9 +111,12 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "fraud can't be paid, and the maker still sees it as waiting" do
+  test "fraud can't be paid, and the maker sees the same as anyone in fraud review" do
     approve
     Telescreen.sync
+    as @maker
+    get "/projects"
+    waiting = css_select(".project").to_s
     review("fraud")
     Telescreen.sync
     assert_nil @ship.reload.telescreen_result, "not final yet"
@@ -129,8 +132,9 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     as @maker
     get "/projects"
-    assert_includes response.body, "Now it's our turn!"
-    [ "Approved", "Nice robot", "raud" ].each { |word| assert_not_includes response.body, word }
+    assert_includes response.body, "passed its ship review!"
+    assert_equal waiting, css_select(".project").to_s
+    assert_not_includes response.body, "Telescreen"
   end
 
   test "reviewers don't see the Fraud Squad's note" do
@@ -157,6 +161,21 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     assert_not_includes @ship.full_justification, "Passed fraud review"
   end
 
+  test "a pass from Telescreen doesn't replace our own fraud check" do
+    approve
+    @ship.update!(fraud_checked_at: nil, fraud_checked_by: nil)
+    Telescreen.sync
+    review("pass")
+    Telescreen.sync
+    as @admin
+    pay
+    assert_response :unprocessable_entity
+    assert_not @ship.reload.paid?
+    post "#{path}/clear_fraud"
+    pay
+    assert @ship.reload.paid?
+  end
+
   test "a pass that's taken back stops the payment" do
     approve
     Telescreen.sync
@@ -166,7 +185,7 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     Telescreen.sync
     assert @ship.reload.telescreen_waiting?
     assert_raises(Submission::Refused) { @ship.pay!(by: @admin, hours: 6, note: "", justification: "") }
-    assert_equal %w[approved telescreen_sent telescreen_result telescreen_reopened], @ship.events.order(:id).pluck(:action)
+    assert_equal %w[approved fraud_cleared telescreen_sent telescreen_result telescreen_reopened], @ship.events.order(:id).pluck(:action)
 
     # Neither may a pass stay once it's something else that isn't final, or that we don't know.
     [ [ "fraud", "awaiting_review" ], [ "maybe", "decided" ], [ "pass", "withdrawn" ] ].each do |result, state|
@@ -201,7 +220,8 @@ class TelescreenTest < ActionDispatch::IntegrationTest
     as @maker
     get "/admin?tab=approved"
     assert_includes response.body, "Robot"
-    assert_not_includes response.body, "raud"
+    assert_not_includes css_select(".queue").text, "raud" # the page itself has a Pending fraud tab
+    assert_not_includes response.body, "Telescreen"
     get path
     assert_response :not_found
   end
@@ -292,9 +312,12 @@ class TelescreenTest < ActionDispatch::IntegrationTest
   private
 
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
+  def record(ship) = ship.recording.attach(io: StringIO.new("\x1A\x45\xDF\xA3".b), filename: "review.webm", content_type: "video/webm")
 
   def approve
+    record(@ship)
     @ship.approve!(by: @reviewer, hours: 6, feedback: "Nice robot", analysis: "Works well", technical_features: "Line following with PID, Bluetooth remote")
+    @ship.clear_fraud!(by: @admin) # our own check, so that only Telescreen is in the way of paying
   end
 
   def review(result, state: "awaiting_review", note: nil, fields: {})

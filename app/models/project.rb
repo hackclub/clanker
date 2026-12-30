@@ -37,11 +37,13 @@ class Project < ApplicationRecord
   validates :repo_url, format: { with: LINK, message: "must be a link starting with http:// or https://" }, allow_blank: true
   validates :playable_url, format: { with: LINK, message: "must be a link starting with http:// or https://" }, allow_blank: true
   validates :plan, inclusion: { in: Plan.keys, message: "must be one of the listed plans" }
+  validates :kind, inclusion: { in: ProjectKind.keys, message: "must be one of the listed kinds" }, allow_blank: true
   validate :screenshot_is_a_still_image
 
   # Needed before a project can ship.
   with_options on: :ship do
     validates :repo_url, :playable_url, :description, presence: true
+    validates :kind, presence: { message: "needs a pick, so we know what to look for" }
     validate { errors.add(:screenshot, "is required") unless screenshot.attached? }
     validate :playable_host_allowed
   end
@@ -55,6 +57,7 @@ class Project < ApplicationRecord
   def feedback_given? = nps_score.present?
 
   def plan_info = Plan.find(plan)
+  def kind_info = ProjectKind.find(kind)
   def hours_needed = hours_needed_for(plan_info)
 
   # $20 plans used to cost 3 hours. Projects that shipped back then keep that.
@@ -92,9 +95,12 @@ class Project < ApplicationRecord
   end
 
   def playable_host_allowed
-    host = URI.parse(playable_url.to_s).host.to_s.downcase
+    uri = URI.parse(playable_url.to_s)
+    host = uri.host.to_s.downcase
     name = BLOCKED_HOSTS.find { |blocked, _| host == blocked || host.end_with?(".#{blocked}") }&.last
     errors.add(:playable_url, "can't be a #{name} link. Hack Club doesn't accept those, so put it somewhere else, like Vercel, Railway or Nest") if name
+    problem = kind_info&.problem_with(uri)
+    errors.add(:playable_url, problem) if problem
   rescue URI::InvalidURIError
     errors.add(:playable_url, "isn't a link we can read")
   end

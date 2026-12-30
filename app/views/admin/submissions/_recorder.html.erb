@@ -1,0 +1,14 @@
+<%# Works with recorder_controller.js. The maker gets the whole video, so it warns about what's on screen. %>
+<section class="recorder" data-controller="recorder" data-recorder-url-value="<%= recording_admin_submission_path(@submission) %>" data-recorder-video-value="<%= submission_recording_path(@submission) %>" data-recorder-max-value="<%= Submission::RECORDING_MAX %>" aria-label="Screen recording">
+  <fieldset>
+    <div class="row">
+      <button type="button" class="btn" data-recorder-target="start" data-action="recorder#start"><%= @submission.recording.attached? ? "Record again" : "Record your screen" %></button>
+      <button type="button" class="btn" data-recorder-target="stop" data-action="recorder#finish" hidden>Stop recording</button>
+      <label class="check"><input type="checkbox" data-recorder-target="mic" checked> With my voice</label>
+      <label>or upload one: <input type="file" accept="<%= Submission::RECORDING_TYPES.join(",") %>" data-recorder-target="file" data-action="recorder#pick"></label>
+    </div>
+  </fieldset>
+  <p role="status" data-recorder-target="status"><%= "Optional. It goes to the maker with your message." unless @submission.recording.attached? %></p>
+  <p class="dim">Share the tab with their demo or repo, not your whole screen: this page has private notes. Up to 8 minutes, and keep this page open.</p>
+  <div data-recorder-target="player"><%= recording_video @submission %></div>
+</section>

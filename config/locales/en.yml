@@ -5,6 +5,7 @@ en:
         name: "Project name"
         repo_url: "Repo link"
         playable_url: "Link where anyone can try it"
+        kind: "What you made"
         description: "Description"
         plan: "AI plan"
         heard_from: "How you heard about Clanker"

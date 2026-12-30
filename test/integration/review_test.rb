@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ReviewTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   setup do
     @maker = person("maker", slack_id: "UMAKER", hackatime_uid: "42", email: "maker@example.com", birthday: "2010-05-05",
       address_line1: "15 Falls Road", city: "Shelburne", country: "US", postal_code: "05482", verification_status: "verified")
@@ -60,6 +62,11 @@ class ReviewTest < ActionDispatch::IntegrationTest
 
     as @admin
     get path
+    assert_select "form[action$='/pay']", 0
+    post "#{path}/pay", params: { approved_hours: "4" }
+    assert_response :unprocessable_entity
+    post "#{path}/clear_fraud"
+    get path
     assert_select "form[action$='/pay']"
     shown = css_select("textarea[name=justification]").text
     post "#{path}/pay", params: { approved_hours: "3.5", note: "Trimmed idle time", justification: shown.strip.gsub("\n", "\r\n") }
@@ -80,6 +87,7 @@ class ReviewTest < ActionDispatch::IntegrationTest
   test "an edited justification is kept, but needs the required lines" do
     @submission.approve!(by: @reviewer, hours: 4, feedback: "", analysis: "Good", technical_features: FEATURES)
     as @admin
+    post "#{path}/clear_fraud"
     post "#{path}/pay", params: { approved_hours: "4", justification: "Trust me" }
     assert_response :unprocessable_entity
     assert_includes response.body, "Trust me"
@@ -411,6 +419,7 @@ class ReviewTest < ActionDispatch::IntegrationTest
   test "the final check fills in what an older approval is missing" do
     @submission.update!(status: "approved", approved_hours: 4, analysis: "ok", reviewed_by: @reviewer, reviewed_at: Time.current)
     as @admin
+    post "#{path}/clear_fraud"
     post "#{path}/pay", params: { approved_hours: "4" }
     assert_response :unprocessable_entity
     post "#{path}/pay", params: { approved_hours: "4", technical_features: FEATURES }
@@ -494,6 +503,235 @@ class ReviewTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "only the maker and reviewers can watch a screen recording" do
+    @submission.recording.purge
+    as @reviewer
+
+    post "#{path}/recording", params: { recording: upload("not a video", "a.txt", "text/plain") }
+    assert_response :unprocessable_entity
+    post "#{path}/recording", params: { recording: upload("not a video", "a.mp4", "video/mp4") }
+    assert_response :unprocessable_entity
+    post "#{path}/recording", params: { recording: "text" }
+    assert_response :unprocessable_entity
+    assert_not @submission.reload.recording.attached?
+    post "#{path}/recording", params: { recording: upload(WEBM, "review.webm", "video/webm") }
+    assert_response :no_content
+    assert_equal "video/webm", @submission.reload.recording.content_type
+
+    video = "/submissions/#{@submission.id}/recording"
+    get video
+    assert_response :redirect
+    as @maker
+    get video
+    assert_response :not_found
+    post "#{path}/recording", params: { recording: upload(WEBM, "review.webm", "video/webm") }
+    assert_response :not_found
+
+    as @reviewer
+    post "#{path}/approve", params: verdict
+    post "#{path}/recording", params: { recording: upload(WEBM, "review.webm", "video/webm") }
+    assert_response :forbidden, "only admins change an approved one"
+    as @maker
+    get video
+    assert_response :redirect
+    get "/projects"
+    assert_select "video[src^='#{video}']"
+    as person("stranger")
+    get video
+    assert_response :not_found
+  end
+
+  test "the confirm window shows the DM that's then sent with the video, without deciding anything" do
+    as @reviewer
+    fields = verdict(feedback: "Nice <b>robot</b> & *arm*\nbye")
+    post "#{path}/preview", params: fields.merge(decision: "approve"), headers: { "Accept" => "application/json" } # like verdict_controller.js
+    assert_response :success
+    assert_select ".dm b", text: "Robot"
+    assert_select ".dm b", text: "robot", count: 0
+    assert_select ".dm video"
+    preview = css_select(".dm .kept").text
+    assert @submission.reload.pending?
+    assert_empty @submission.events
+    assert_no_enqueued_jobs only: ReviewDmJob
+
+    post "#{path}/preview", params: verdict(analysis: "", decision: "approve")
+    assert_response :unprocessable_entity
+    assert_equal "text/plain", response.media_type
+    assert_includes response.body, "Write your analysis first"
+    post "#{path}/preview", params: { decision: "send_back", feedback: "Copied", for_good: "1" }
+    assert_includes response.body, "can&#39;t be changed or shipped again"
+    assert_not @project.reload.rejected_for_good?
+
+    with_slack do |sent|
+      perform_enqueued_jobs(only: ReviewDmJob) { post "#{path}/approve", params: fields }
+      assert_equal 1, sent.size
+      id, text, video = sent.first
+      assert_equal [ "UMAKER", "review.webm" ], [ id, video ]
+      assert_includes text, "> Nice &lt;b&gt;robot&lt;/b&gt; &amp; *arm*\n> bye"
+      assert_equal preview, Nokogiri::HTML.fragment(ApplicationController.helpers.slack_text(text)).text
+      event = @submission.events.last
+      assert event.dm_sent_at
+      event.deliver_dm!
+      assert_equal 1, sent.size, "never twice"
+    end
+  end
+
+  test "a DM that didn't go out is shown and can be sent again" do
+    as @reviewer
+    with_slack(fail: "Slack said user_disabled") do
+      perform_enqueued_jobs(only: [ ReviewDmJob, ReviewEmailJob ]) { with_loops(500) { post "#{path}/send_back", params: { feedback: "Add a README" } } }
+    end
+    assert @submission.reload.rejected?
+    get "/admin?tab=sent_back"
+    assert_includes response.body, "Not told yet"
+    get path
+    assert_includes response.body, "Slack said user_disabled"
+    with_slack do |sent|
+      perform_enqueued_jobs(only: ReviewDmJob) { post "#{path}/resend_dm" }
+      assert_includes sent.first[1], "> Add a README"
+      assert_no_enqueued_jobs(only: ReviewDmJob) { post "#{path}/resend_dm" }
+    end
+  end
+
+  test "a verdict needs no recording, and the maker gets it by email too" do
+    @submission.recording.purge
+    as @reviewer
+    with_loops do |sent|
+      post "#{path}/preview", params: verdict(decision: "approve")
+      assert_select ".dm video", 0
+      assert_includes css_select(".dm").text, "3 to 5 working days"
+      assert_not_includes css_select(".dm").text, "recorded"
+      assert_empty sent
+
+      perform_enqueued_jobs(only: ReviewEmailJob) { post "#{path}/approve", params: verdict(feedback: "Nice <b>robot</b>\r\n\r\nTry a claw next") }
+      assert_equal 1, sent.size
+      body = JSON.parse(sent.first.body)
+      assert_equal [ "maker@example.com", false, "result-id" ], body.values_at("email", "addToAudience", "transactionalId")
+      assert_equal "Robot passed its ship review!", body["dataVariables"]["subject"]
+      assert_equal [ { "text" => "Nice &lt;b&gt;robot&lt;/b&gt;" }, { "text" => "Try a claw next" } ], body["dataVariables"]["feedback"]
+      assert_match(/fraud review.*3 to 5 working days/, body["dataVariables"]["nextStep"])
+      event = @submission.events.last
+      assert_equal "review-#{event.id}", sent.first["Idempotency-Key"]
+      assert event.email_sent_at
+      event.deliver_email!
+      assert_equal 1, sent.size, "never twice"
+      assert_no_enqueued_jobs(only: ReviewEmailJob) { post "#{path}/resend_email" }
+    end
+    as @maker
+    get "/projects"
+    assert_select ".project", /passed its ship review!.*3 to 5 working days/m
+    assert_select ".project", /Try a claw next/
+  end
+
+  test "an email that didn't go out doesn't undo the verdict, and can be sent again" do
+    as @reviewer
+    { 500 => "HTTP 500", 409 => "already got this email", nil => "Couldn&#39;t reach Loops" }.each do |code, message|
+      submission = ship(@maker, "Boat-#{code}").submissions.first
+      with_loops(code) { perform_enqueued_jobs(only: ReviewEmailJob) { post "/admin/submissions/#{submission.id}/send_back", params: { feedback: "Add a README" } } }
+      assert submission.reload.rejected?
+      get "/admin/submissions/#{submission.id}"
+      assert_includes response.body, message
+      assert_not_includes response.body, "maker@example.com"
+      with_loops do |sent|
+        perform_enqueued_jobs(only: ReviewEmailJob) { post "/admin/submissions/#{submission.id}/resend_email" }
+        assert_equal "Boat-#{code} needs a few changes", JSON.parse(sent.first.body)["dataVariables"]["subject"]
+      end
+    end
+  end
+
+  test "without Slack or Loops the confirm window says the maker won't hear about it" do
+    as @reviewer
+    post "#{path}/preview", params: { decision: "send_back", feedback: "Fix it" }
+    assert_select ".flash", /isn't set up yet/
+    @maker.update!(slack_id: nil, email: nil)
+    with_loops { post "#{path}/preview", params: { decision: "send_back", feedback: "Fix it" } }
+    assert_select ".flash", /They have no email address/
+  end
+
+  test "Claude's drafts are on one page, and only the card that was sent changes" do
+    as @maker
+    get "/admin/submissions/drafts"
+    assert_response :not_found
+
+    fix, good, unread, mine, held, second = %w[Fix Good Unread Mine Held Second].map { |name| ship(name == "Mine" ? @reviewer : @maker, name).submissions.first }
+    back = { outcome: "rejected", feedback: "Your demo is a 404", reasoning: "The link is dead" }
+    [ fix, mine, held ].each { |submission| submission.take_claude_review!(back) }
+    good.take_claude_review!(outcome: "approved", technical_features: FEATURES, analysis: "Works", feedback: "Lovely", reasoning: "Solid", originality: "New")
+    second.take_claude_review!(outcome: "manual_review", flag: "Unsure")
+    held.claim!(@other)
+
+    as @reviewer
+    get "/admin"
+    assert_select "a[href='/admin/submissions/drafts']", "Check Claude's drafts (2)"
+    get "/admin/submissions/drafts"
+    assert_equal [ "Fix" ], css_select(".draft > div > h3").map(&:text)
+    assert_select ".draft form[action='/admin/submissions/#{fix.id}/send_back'] textarea", /Your demo is a 404/
+    assert_select "input[value=Approve]", 0
+    get "/admin/submissions/drafts?outcome=approved"
+    assert_equal [ "Good" ], css_select(".draft > div > h3").map(&:text)
+    assert_select "input[name=approved_hours][value='4.0']"
+    assert_select "input[value='Send back']", 0
+    ids = css_select("[id]").map { |element| element["id"] }
+    assert_equal ids.uniq, ids
+
+    frame = ->(submission) { { "Turbo-Frame" => "draft_submission_#{submission.id}" } }
+    post "/admin/submissions/#{good.id}/approve", params: verdict(analysis: "", feedback: "Typed"), headers: frame[good]
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#draft_submission_#{good.id} .flash", /Write your analysis first/
+    assert_select "textarea[name=feedback]", /Typed/
+    assert good.reload.pending?
+
+    assert_enqueued_with(job: ReviewEmailJob) { post "/admin/submissions/#{good.id}/approve", params: verdict, headers: frame[good] }
+    assert_response :success
+    assert_select "turbo-frame#draft_submission_#{good.id} .flash", /Approved: Good/
+    assert_enqueued_with(job: ReviewDmJob) { post "/admin/submissions/#{fix.id}/send_back", params: { feedback: "Fix the link" }, headers: frame[fix] }
+    assert_equal [ "rejected", "Fix the link", @reviewer ], [ fix.reload.status, fix.feedback, fix.reviewed_by ]
+    assert unread.reload.pending?
+    get "/admin/submissions/drafts"
+    assert_includes response.body, "All done!"
+  end
+
+  test "an approved project is pending fraud and pending fulfillment until an admin does both" do
+    as @reviewer
+    post "#{path}/clear_fraud"
+    assert_response :unprocessable_entity
+    post "#{path}/approve", params: verdict
+    post "#{path}/clear_fraud"
+    assert_response :unprocessable_entity
+    flags = -> { get path; css_select(".review-bar .tag").map(&:text) }
+    as @admin
+    assert_equal [ "Approved", "Pending fraud", "Pending fulfillment" ], flags.call
+    %w[fraud approved].each { |tab| get "/admin?tab=#{tab}"; assert_select ".queue h3", text: "Robot" }
+    post "#{path}/clear_fraud"
+    assert_equal [ "Approved", "Pending fulfillment" ], flags.call
+    get "/admin?tab=fraud"
+    assert_select ".queue h3", 0
+    post "#{path}/pay", params: { approved_hours: "4" }
+    assert_equal [ "Paid" ], flags.call
+  end
+
+  test "Slack gets the text and the video as one message" do
+    calls = []
+    stubs = { call: SlackBot.method(:call).unbind, put_file: SlackBot.method(:put_file).unbind }
+    SlackBot.define_singleton_method(:configured?) { true }
+    SlackBot.define_singleton_method(:call) { |method, **params| calls << [ method, params ]; { "channel" => { "id" => "D1" }, "upload_url" => "https://files.slack.com/x", "file_id" => "F1" } }
+    SlackBot.define_singleton_method(:put_file) { |url, file| calls << [ url, file.size ] }
+    SlackBot.dm("U1", "Hi", video: @submission.recording)
+    assert_equal [ [ "conversations.open", { users: "U1" } ], [ "files.getUploadURLExternal", { filename: "review.webm", length: WEBM.bytesize } ],
+      [ "https://files.slack.com/x", WEBM.bytesize ],
+      [ "files.completeUploadExternal", { channel_id: "D1", initial_comment: "Hi", files: [ { id: "F1", title: "Your review" } ].to_json } ] ], calls
+  ensure
+    stubs.each { |name, method| SlackBot.define_singleton_method(name, method.bind(SlackBot)) }
+    SlackBot.define_singleton_method(:configured?) { token.present? }
+  end
+
+  test "only recordings may be big" do
+    app = RequestSizeLimit.new(->(_) { [ 200, {}, [] ] })
+    status = ->(path, size) { app.call("PATH_INFO" => path, "CONTENT_LENGTH" => size.to_s).first }
+    assert_equal [ 200, 413, 413, 200 ], [ status.call("/admin/submissions/1/recording", 80.megabytes), status.call("/admin/submissions/1/recording", 95.megabytes),
+      status.call("/projects", 9.megabytes), status.call("/projects", 5.megabytes) ]
+  end
+
   # Tests normally skip CSRF checks, but browsers don't: every button has to work with the token its form has.
   test "every review button works with CSRF protection on" do
     ActionController::Base.allow_forgery_protection = true
@@ -518,7 +756,43 @@ class ReviewTest < ActionDispatch::IntegrationTest
 
   def ship(user, name, plan: "claude_pro", hours: 4, ai: 0)
     user.projects.create!(name: name, description: "A #{name}", repo_url: "https://example.com/#{name}", playable_url: "https://example.com/play",
-      plan: plan, hackatime_projects: [ name.downcase ], tracked_seconds: hours * 3600, ai_seconds: ai * 3600).tap(&:ship!)
+      plan: plan, hackatime_projects: [ name.downcase ], tracked_seconds: hours * 3600, ai_seconds: ai * 3600).tap do |project|
+      project.ship!
+      record(project.submissions.first)
+    end
+  end
+
+  WEBM = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm V_VP9".b.freeze
+  def record(submission) = submission.recording.attach(io: StringIO.new(WEBM), filename: "review.webm", content_type: "video/webm")
+
+  def upload(content, name, type)
+    file = Tempfile.new([ "upload", File.extname(name) ], binmode: true).tap { |f| f.write(content); f.rewind }
+    Rack::Test::UploadedFile.new(file.path, type, true, original_filename: name)
+  end
+
+  # Collects the emails instead of sending them. code: what Loops answers, nil if it can't be reached.
+  def with_loops(code = 200)
+    sent = []
+    real = { setting: Loops.method(:setting), perform: Loops.method(:perform) }
+    Loops.define_singleton_method(:setting) { |name| { api_key: "test-key", review_result_id: "result-id" }[name] }
+    Loops.define_singleton_method(:perform) do |request|
+      sent << request
+      raise Loops::Error, "Couldn't reach Loops" unless code
+      Net::HTTPResponse::CODE_TO_OBJ[code.to_s].new("1.1", code.to_s, "")
+    end
+    yield sent
+  ensure
+    real.each { |name, method| Loops.define_singleton_method(name, method) }
+  end
+
+  # Collects the DMs instead of sending them. fail: what Slack answers.
+  def with_slack(fail: nil)
+    sent = []
+    real = SlackBot.method(:dm)
+    SlackBot.define_singleton_method(:dm) { |id, text, video: nil| fail ? raise(SlackBot::Error, fail) : sent << [ id, text, video&.filename.to_s ] }
+    yield sent
+  ensure
+    SlackBot.define_singleton_method(:dm, real)
   end
 
   def path = "/admin/submissions/#{@submission.id}"

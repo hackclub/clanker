@@ -59,9 +59,47 @@ class ProjectsTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
       assert_not project.reload.shipped?
       post "/projects/#{project.id}/ship", params: { project: { repo_url: "https://github.com/maker/robot" } }
+      assert_response :unprocessable_entity
+      assert_select ".errors li", /What you made needs a pick/
+      post "/projects/#{project.id}/ship", params: { project: { kind: "website" } }
       assert_redirected_to "/projects/#{project.id}/feedback"
       assert_equal "https://github.com/maker/robot", project.submissions.first.repo_url
     end
+  end
+
+  test "the ship page and the edit form say what the link has to be for what they made" do
+    @maker.update!(hca_token: "token")
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600)
+    with_identity do
+      %w[ship edit].each do |page|
+        project.update!(kind: nil)
+        get "/projects/#{project.id}/#{page}"
+        assert_select "select[name='project[kind]'] option", ProjectKind.all.size + 1
+        assert_equal [ "" ], css_select("[data-kind-target=rules]:not([hidden])").map { |rules| rules["data-kind"] }, page
+        project.update!(kind: "hardware")
+        get "/projects/#{project.id}/#{page}"
+        assert_select "select option[selected][value=hardware]"
+        assert_select "[data-kind-target=rules]:not([hidden])", { count: 1, text: /A video of it working.*parts list/m }, page
+      end
+      post "/projects/#{project.id}/ship", params: { then: "stay", project: { kind: "spaceship" } }
+      assert_response :unprocessable_entity
+      assert_equal "hardware", project.reload.kind
+    end
+  end
+
+  test "links that never count for a kind of project can't ship, and the rest is up to a reviewer" do
+    video, repo, release = "https://youtu.be/abc", "https://github.com/maker/robot", "https://github.com/maker/robot/releases/tag/v1"
+    { video => %w[website desktop cli library extension bot mod self_hosted contribution],
+      repo => %w[website desktop mobile cli library extension mod contribution], release => [] }.each do |url, refused|
+      ProjectKind.keys.each do |kind|
+        project = Project.new(kind: kind, playable_url: url)
+        project.valid?(:ship)
+        assert_equal refused.include?(kind), project.errors[:playable_url].any?, "#{kind}: #{url}"
+      end
+    end
+    project = Project.new(playable_url: "https://www.youtube.com/watch?v=abc")
+    project.valid?(:ship)
+    assert_empty project.errors[:playable_url], "projects without a kind only need to pick one"
   end
 
   test "leaving the ship page for the age check or the address saves it first" do

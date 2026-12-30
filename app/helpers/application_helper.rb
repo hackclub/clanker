@@ -104,4 +104,23 @@ module ApplicationHelper
     id = url[%r{\Ahttps?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/)|youtu\.be/)([\w-]{6,20})}, 1]
     id ? "https://www.youtube.com/embed/#{id}" : url
   end
+
+  # A review's screen recording, if it has one. The number makes browsers notice a new one.
+  def recording_video(submission)
+    return unless submission.recording.attached?
+    tag.video(src: submission_recording_path(submission, v: submission.recording.blob_id), controls: true, preload: "metadata", class: "recording")
+  end
+
+  # Shows Slack markup roughly the way Slack does: links, *bold*, _italic_, `code`, quotes and our one emoji.
+  def slack_text(text)
+    html = text.split(/(<https?:[^|>]+\|[^>]+>)/).map do |part|
+      if (link = part.match(/\A<([^|>]+)\|([^>]+)>\z/))
+        link_to(link[2], link[1], target: "_blank", rel: "noopener")
+      else
+        ERB::Util.html_escape_once(part).gsub(/(?<!\w)\*([^*\n]+)\*(?!\w)/, '<b>\1</b>').gsub(/(?<!\w)_([^_\n]+)_(?!\w)/, '<i>\1</i>')
+          .gsub(/`([^`\n]+)`/, '<code>\1</code>').gsub(/^&gt; ?/, '<span class="quote" aria-hidden="true"></span>').gsub(":tada:", "\u{1F389}")
+      end
+    end
+    html.join.html_safe
+  end
 end

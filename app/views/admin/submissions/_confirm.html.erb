@@ -1,0 +1,9 @@
+<%# Shows what the maker gets before anything is decided. Filled in by verdict_controller.js. %>
+<dialog class="popup confirm" aria-labelledby="<%= id %>" data-verdict-target="dialog" data-action="close->verdict#closed">
+  <h3 id="<%= id %>" data-verdict-target="title"></h3>
+  <div data-verdict-target="body"></div>
+  <div class="row">
+    <button type="button" class="btn" data-verdict-target="confirm" data-action="verdict#confirm" style="font-weight: bold"></button>
+    <button type="button" class="btn" data-action="verdict#cancel">Go back</button>
+  </div>
+</dialog>

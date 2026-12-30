@@ -284,8 +284,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, shipped_at: Time.current)
     get "/projects"
     assert_select ".project", /Now it's our turn!/
-    assert_select ".project ol li", 3
-    assert_select ".project ol", /about a week/
+    assert_select ".project ol li", 4
+    assert_select ".project ol", /about a week.*3 to 5 working days/m
     assert_select ".project ol", /month of Claude Pro/
     assert_select "form[action='/projects/sync']", 0
     project.update!(fulfilled_at: Time.current)

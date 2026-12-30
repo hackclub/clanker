@@ -1,10 +1,10 @@
 <%# Rails ties a form's token to its own URL. This form's buttons go to three, so it needs the token that works for all of them. %>
-<%= form_with url: approve_admin_submission_path(@submission), method: :post, authenticity_token: form_authenticity_token, data: { guard: true } do |form| %>
+<%= form_with url: approve_admin_submission_path(@submission), method: :post, authenticity_token: form_authenticity_token, data: { unsaved_target: "form" } do |form| %>
   <fieldset <%= "disabled" unless @open %>>
     <%= form.label :approved_hours do %>Approved hours (<%= @submission.tracked_hours %> tracked, <%= @submission.counted_hours %> count, <%= @submission.plan_info.name %> needs <%= @submission.hours_needed %>)
       <%= form.number_field :approved_hours, value: @form[:approved_hours], step: "0.01", min: 0 %>
     <% end %>
-    <%= render "evidence", form: form %>
+    <%= render "evidence", form: form, submission: @submission, values: @form %>
     <%= form.label :analysis do %>Your analysis (needed to approve)
       <%= form.text_area :analysis, value: @form[:analysis], rows: 6, maxlength: 5000 %>
     <% end %>
@@ -25,8 +25,8 @@
     <div class="row">
       <%# First, so pressing Enter in a field saves a draft instead of deciding. %>
       <%= form.submit "Save draft", class: "btn", formaction: draft_admin_submission_path(@submission), name: nil %>
-      <%= form.submit "Approve", class: "btn", style: "font-weight: bold", name: nil %>
-      <%= form.submit "Send back", class: "btn", formaction: send_back_admin_submission_path(@submission), name: nil %>
+      <%= form.submit "Approve", class: "btn", style: "font-weight: bold", name: nil, data: { decision: "approve" } %>
+      <%= form.submit "Send back", class: "btn", formaction: send_back_admin_submission_path(@submission), name: nil, data: { decision: "send_back" } %>
     </div>
   </fieldset>
 <% end %>
@@ -36,7 +36,7 @@
   <% end %>
 <% else %>
   <details <%= "open" if @form[:note] %>><summary>Not sure? Send it to second review</summary>
-    <%= form_with url: escalate_admin_submission_path(@submission), method: :post, data: { guard: true } do |form| %>
+    <%= form_with url: escalate_admin_submission_path(@submission), method: :post, data: { unsaved_target: "form" } do |form| %>
       <fieldset <%= "disabled" unless @open %>>
         <%= form.label :note do %>Why should an admin look at it?
           <%= form.text_area :note, value: @form[:note], rows: 3, maxlength: 2000 %>

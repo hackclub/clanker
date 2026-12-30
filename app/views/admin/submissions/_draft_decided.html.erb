@@ -1,0 +1,4 @@
+<%= turbo_frame_tag dom_id(submission, :draft) do %>
+  <p class="flash" role="status"><b><%= submission.approved? ? "Approved" : "Sent back" %>:</b> <%= submission.name %>.
+    <%= link_to "Open it", admin_submission_path(submission), target: "_blank" %> to see if the message arrived.</p>
+<% end %>

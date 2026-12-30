@@ -1,0 +1,57 @@
+<%# One of Claude's drafts, ready to send. It only offers what Claude suggested: the draft's message is written for that,
+    and "Nice work!" mustn't go out with a send back. For anything else there's the full review. %>
+<% values, project, maker, review = form_values(submission), submission.project, submission.user, submission.claude_review %>
+<% approving = review["outcome"] == "approved" %>
+<% path = admin_submission_path(submission) %>
+<% earlier = project.submissions.select { |ship| ship.id < submission.id }.max_by(&:id) %>
+<%= turbo_frame_tag dom_id(submission, :draft) do %>
+  <%= tag.article class: "review draft", data: { controller: "verdict unsaved", verdict_preview_url_value: "#{path}/preview",
+        action: "submit->verdict#ask submit->unsaved#sent input->unsaved#typed beforeunload@window->unsaved#leave turbo:submit-end->verdict#failed pageshow@window->verdict#reset" } do %>
+    <div>
+      <h3><%= submission.name %></h3>
+      <p>by <b><%= maker.public_name %></b>, for <%= submission.plan_info.name %>. Shipped <%= ago(submission.created_at) %>.<br>
+        <b><%= submission.counted_hours %></b> hours count of <%= submission.tracked_hours %> tracked, <%= submission.hours_needed %> needed.</p>
+      <p><b>Try it:</b> <%= outside_link submission.playable_url %><br><b>Code:</b> <%= outside_link submission.repo_url %></p>
+      <% if project.screenshot.attached? %><%= image_tag screenshot_project_path(project), alt: "Screenshot of #{submission.name}", class: "shot", loading: "lazy" %><% end %>
+      <p class="kept"><%= submission.description %></p>
+      <%= render "kind", submission: submission %>
+      <% if submission.approved_elsewhere.present? %><p class="flash"><b>This repo was approved before:</b> <%= submission.approved_elsewhere %></p><% end %>
+      <% if maker.hackatime_banned? %><p class="flash">Hackatime has banned this person.</p><% end %>
+      <% if earlier&.rejected? %><details><summary>Sent back before</summary><p class="kept"><%= earlier.feedback %></p></details><% end %>
+      <details class="claude" <%= "open" unless approving %>><summary><b>Why Claude <%= submission.claude_verdict %></b></summary>
+        <p class="kept"><%= review["reasoning"] %></p>
+        <% if review["originality"].present? %><p class="kept"><b>Why it isn't a dupe or copied:</b> <%= review["originality"] %></p><% end %>
+      </details>
+    </div>
+    <div>
+      <% if problem = local_assigns[:problem] %><p class="flash" role="alert"><b>Not yet:</b> <%= problem %></p><% end %>
+      <%= form_with url: "#{path}/#{approving ? "approve" : "send_back"}", method: :post, namespace: dom_id(submission), data: { unsaved_target: "form" } do |form| %>
+        <fieldset>
+          <%= form.label :feedback do %>Message to the maker
+            <%= form.text_area :feedback, value: values[:feedback], rows: approving ? 5 : 12, maxlength: 5000 %>
+          <% end %>
+          <% if approving %>
+            <%= form.label :approved_hours do %>Approved hours
+              <%= form.number_field :approved_hours, value: values[:approved_hours], step: "0.01", min: 0 %>
+            <% end %>
+            <%= form.label :technical_features do %>Technical features
+              <%= form.text_area :technical_features, value: values[:technical_features], rows: 3, maxlength: 2000 %>
+            <% end %>
+            <%= form.label :analysis do %>Your analysis (goes in the database under your name)
+              <%= form.text_area :analysis, value: values[:analysis], rows: 6, maxlength: 5000 %>
+            <% end %>
+            <% unusual = submission.ai_seconds.nil? || submission.counted_hours < submission.minimum_hours || submission.approved_elsewhere.present? || submission.over_age? || local_assigns[:problem] %>
+            <details <%= "open" if unusual %>><summary>Different hours, or approved before?</summary>
+              <fieldset><%= render "reasons", form: form, submission: submission, values: values %></fieldset>
+            </details>
+          <% end %>
+          <div class="row">
+            <%= form.submit approving ? "Approve" : "Send back", class: "btn", style: "font-weight: bold", name: nil, data: { decision: approving ? "approve" : "send_back" } %>
+            <%= link_to "Something else? Open the full review", path, target: "_blank" %>
+          </div>
+        </fieldset>
+      <% end %>
+    </div>
+    <%= render "confirm", id: dom_id(submission, :confirm) %>
+  <% end %>
+<% end %>

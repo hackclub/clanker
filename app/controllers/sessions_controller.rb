@@ -1,21 +1,24 @@
 class SessionsController < ApplicationController
-  rate_limit to: 20, within: 1.minute, only: [ :new, :callback ], with: -> { redirect_to start_path, alert: "Slow down a little and try again." }
+  rate_limit to: 20, within: 1.minute, only: [ :new, :callback ], with: -> {
+    login_failed("too_many_tries")
+    redirect_to start_path, alert: "Slow down a little and try again."
+  }
 
   def new
     session[:plan] = params[:plan] if Plan.keys.include?(params[:plan])
     # The app they came from, if any. The link says so when it opened their real browser, which can't tell.
     session[:from_app] = ApplicationHelper::IN_APP_BROWSERS.key?(params[:from]) ? params[:from] : helpers.in_app_browser
     session[:email] = EmailToken.read(params[:email_token]) || session[:email] # filled in for them over there
+    url = Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state, login_hint: session[:email])
     capture_event("login_started", { picked_plan: session[:plan], email_filled_in: session[:email].present?, from_app: session[:from_app] }.compact)
-    redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state, login_hint: session[:email]),
-      allow_other_host: true
+    redirect_to url, allow_other_host: true
   rescue OauthClient::NotConfigured
     redirect_to start_path, alert: "Hack Club login isn't set up yet."
   end
 
   def callback
-    if params[:error].present? || !valid_oauth_state?
-      capture_event("login_failed", { reason: params[:error].present? ? "cancelled" : "expired" })
+    if (reason = callback_problem)
+      login_failed(reason)
       return redirect_to(start_path, alert: "Login was cancelled or expired. Try again.")
     end
 
@@ -39,7 +42,7 @@ class SessionsController < ApplicationController
     redirect_to projects_path, notice: ("You're in! That was the boring part." if is_new_user)
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
-    capture_event("login_failed", { reason: "error" })
+    login_failed("hack_club_error", detail: error.message)
     redirect_to start_path, alert: "Hack Club login didn't work. Try again."
   end
 
@@ -68,6 +71,18 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  # Why they can't be logged in with what Hack Club Auth sent back, if they can't.
+  def callback_problem
+    return "cancelled" if params[:error].present?
+    return "lost_session" if session[:oauth_state].blank? # their browser didn't keep our cookie, or this is an old link
+    "wrong_state" unless valid_oauth_state?
+  end
+
+  def login_failed(reason, **properties)
+    return if current_user # a reload of a login that worked
+    capture_event("login_failed", { reason: reason, from_app: session[:from_app] || helpers.in_app_browser, **properties }.compact)
+  end
 
   # Sets the person's properties on the stable distinct id (the user's primary key). Analytics must
   # never break login, so any failure is logged and ignored.

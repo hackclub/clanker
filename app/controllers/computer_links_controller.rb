@@ -10,7 +10,8 @@ class ComputerLinksController < ApplicationController
     project = Onboarding.for(current_user, current_user.projects.to_a)&.project
     return redirect_to projects_path unless project && current_user.email.present?
 
-    Loops.deliver(:computer_link, to: current_user.email, projectName: project.name, planName: project.plan_info.name)
+    # Loops puts variables in as HTML, and this one is in the subject too, where escaping would show.
+    Loops.deliver(:computer_link, to: current_user.email, projectName: project.name.delete("<>"), planName: project.plan_info.name)
     capture_event("computer_link_sent")
     redirect_to projects_path, notice: "Sent! Now open the email on your computer."
   rescue Loops::Error => error

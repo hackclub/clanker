@@ -1,0 +1,18 @@
+<%# The confirm window's insides: the DM exactly as it's saved, and where it goes. The email says the same. %>
+<% dm = @submission.user.slack_id.present? && SlackBot.configured? %>
+<% email = @submission.user.email.present? && Loops.on?(:review_result) %>
+<% if dm && email %>
+  <p>They get this on Slack and by email.</p>
+<% else %>
+  <p class="flash">
+    <b><%= dm ? "They only get this on Slack." : email ? "They only get this by email." : "This won't be sent." %></b>
+    <% unless dm %><%= SlackBot.configured? ? "They have no Slack ID." : "Slack isn't set up yet." %><% end %>
+    <% unless email %><%= Loops.on?(:review_result) ? "They have no email address." : "The email isn't set up yet." %><% end %>
+    <% unless dm || email %>They'd have to look at their projects page.<% end %>
+  </p>
+<% end %>
+<div class="dm">
+  <b>Clanker</b> <span class="dim">to <%= @submission.user.public_name %></span>
+  <div class="kept"><%= slack_text(text) %></div>
+  <%= recording_video @submission %>
+</div>

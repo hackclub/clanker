@@ -1,0 +1,20 @@
+<%# What they made, what its link has to be, and the link. needed: whether they're shipping right now. %>
+<% needed = local_assigns.fetch(:needed, false) %>
+<% later = " (needed before you ship)" unless needed %>
+<div class="kind" data-controller="kind">
+  <%= form.label :kind do %>What did you make?<%= later %>
+    <%= form.select :kind, ProjectKind.all.map { |kind| [ kind.name, kind.key ] }, { include_blank: "Pick one" }, required: needed, data: { kind_target: "pick", action: "kind#show" } %>
+  <% end %>
+  <%= form.label :playable_url do %>Link where anyone can try it<%= later %>
+    <%= form.text_field :playable_url, required: needed, placeholder: "https://", inputmode: "url", "aria-describedby": "link_rules" %>
+  <% end %>
+  <div id="link_rules" aria-live="polite">
+    <p class="hint" data-kind-target="rules" data-kind="" <%= "hidden" if project.kind.present? %>>Pick what you made to see what to link. Streamlit, Render and Google Drive links aren't accepted.</p>
+    <% ProjectKind.all.each do |kind| %>
+      <%= tag.div class: "hint", hidden: kind.key != project.kind, data: { kind_target: "rules", kind: kind.key } do %>
+        <p><b>What to link:</b> <%= kind.link %></p>
+        <% if kind.also.any? %><ul><% kind.also.each do |rule| %><li><%= rule %></li><% end %></ul><% end %>
+      <% end %>
+    <% end %>
+  </div>
+</div>

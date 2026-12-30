@@ -6,7 +6,7 @@ class Admin::StatsController < ApplicationController
 
   def show
     @queue = { "Waiting" => Submission.queue.count, "Second review" => Submission.second_review.count,
-               "Final check" => Submission.unpaid.count, "Paid" => Submission.paid.count, "Sent back" => Submission.rejected.count }
+               "Pending fraud" => Submission.fraud_pending.count, "Pending fulfillment" => Submission.unpaid.count, "Paid" => Submission.paid.count, "Sent back" => Submission.rejected.count }
     oldest = Submission.pending.minimum(:created_at)
     waits = Submission.where(reviewed_at: 30.days.ago..).pluck(:created_at, :reviewed_at).map { |shipped, reviewed| reviewed - shipped }.sort
     @times = { "Longest wait right now" => (Time.current - oldest if oldest), "Median, last 30 days" => median(waits),

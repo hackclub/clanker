@@ -11,18 +11,21 @@ module Loops
 
   ENDPOINT = URI("https://app.loops.so/api/v1/transactional")
   # Each email and the variables it has. Loops refuses to send one that's missing any.
-  EMAILS = { computer_link: %i[projectName planName] }.freeze
+  EMAILS = { computer_link: %i[projectName planName], review_result: %i[subject opening feedback nextStep] }.freeze
 
   def self.on?(email) = api_key.present? && id_of(email).present?
 
   # Returning means Loops took it, not that it has arrived.
-  def self.deliver(email, to:, **variables)
+  # key: something unique to this email, so Loops refuses to send it twice within a day.
+  def self.deliver(email, to:, key: nil, **variables)
     raise Error, "The #{email} email isn't set up." unless on?(email)
     raise ArgumentError, "#{email} needs #{EMAILS.fetch(email).join(', ')}" unless variables.keys.sort == EMAILS.fetch(email).sort
 
     request = Net::HTTP::Post.new(ENDPOINT, "Authorization" => "Bearer #{api_key}", "Content-Type" => "application/json")
     request.body = { transactionalId: id_of(email), email: to, addToAudience: false, dataVariables: variables }.to_json
+    request["Idempotency-Key"] = key if key
     response = perform(request)
+    raise Error, "Loops already got this email, so look there before sending it again." if key && response.code == "409"
     # Not Loops' own message: it can have the person's address in it, and errors get logged.
     raise Error, "Loops didn't take the #{email} email (HTTP #{response.code})." unless response.is_a?(Net::HTTPSuccess)
   end

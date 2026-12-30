@@ -1,0 +1,7 @@
+<%# What counts as shipped for this kind of project, for whoever's reviewing it. %>
+<% if (kind = submission.project.kind_info) %>
+  <details><summary><b><%= kind.name %>:</b> what it needs</summary>
+    <ul><li>Link: <%= kind.link %></li><% kind.also.each do |rule| %><li><%= rule %></li><% end %></ul>
+  </details>
+<% end %>
+<p class="small"><%= link_to "What counts as shipped, by kind of project", ProjectKind::GUIDELINES, target: "_blank", rel: "noopener" %></p>

@@ -5,7 +5,10 @@
 </p>
 <h2 style="margin-top: 0 !important">Review</h2>
 <% if @counts["waiting"].positive? %>
-  <p><%= link_to "Review the next one", next_admin_submissions_path, class: "btn", data: { turbo: false }, style: "font-weight: bold" %></p>
+  <p class="row">
+    <% if @drafts.positive? %><%= link_to "Check Claude's drafts (#{@drafts})", drafts_admin_submissions_path, class: "btn", style: "font-weight: bold" %><% end %>
+    <%= link_to "Review the next one", next_admin_submissions_path, class: "btn", data: { turbo: false }, style: ("font-weight: bold" if @drafts.zero?) %>
+  </p>
 <% end %>
 <p>
   [
@@ -45,6 +48,8 @@
         <b><%= submission.tracked_hours %></b> of <%= submission.hours_needed %> hours. Shipped <%= ago(submission.created_at) %>.
       </p>
       <p class="small">
+        <%= render "admin/submissions/flags", submission: submission %>
+        <% if @not_told.include?(submission.id) %><b class="tag">Not told yet</b><% end %>
         <% if submission.claimed_by_other?(current_user) %><b class="tag">Being reviewed by <%= submission.claimed_by.display_name %></b><% end %>
         <% if submission.pending? && @sent_back_by_me.include?(submission.project_id) %><b class="tag">You sent this back before</b><% end %>
         <% if submission.pending? && project.user == current_user %><b class="tag">Yours, so someone else reviews it</b><% end %>

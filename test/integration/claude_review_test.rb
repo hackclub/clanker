@@ -16,6 +16,7 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
     @project = @maker.projects.create!(name: "Robot", description: "A robot", repo_url: "https://example.com/robot", playable_url: "https://example.com/play",
       plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, ai_seconds: 0).tap(&:ship!)
     @ship = @project.submissions.first
+    record(@ship)
   end
 
   teardown do
@@ -107,6 +108,16 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "Claude gets the shipping rules for what they made, or all of them if we never asked" do
+    rules = -> { JSON.parse(ReviewTools.details(@ship.reload).to_json)["shipping_rules"] }
+    assert_equal ProjectKind.all.size, rules.call.size
+    @project.update!(kind: "bot")
+    assert_equal [ "Discord or Slack bot" ], rules.call.map { |rule| rule["kind"] }
+    as @reviewer
+    get "/admin/submissions/#{@ship.id}"
+    assert_select "#card details", /An invite link that adds the bot/
+  end
+
   test "manual review goes to second review" do
     send_review(outcome: "manual_review", flag: "Repo is 404 for me")
     assert @ship.reload.escalated?
@@ -148,6 +159,7 @@ class ClaudeReviewTest < ActionDispatch::IntegrationTest
   private
 
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
+  def record(ship) = ship.recording.attach(io: StringIO.new("\x1A\x45\xDF\xA3".b), filename: "review.webm", content_type: "video/webm")
   def headers(key = KEY) = { "Authorization" => ("Bearer #{key}" if key), "Accept" => "application/json, text/event-stream" }.compact
 
   def rpc(method, key: KEY, **params)

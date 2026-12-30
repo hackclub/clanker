@@ -9,7 +9,7 @@ class ProjectsController < ApplicationController
   before_action :load_hackatime, only: [ :new, :create, :edit, :update ]
 
   def index
-    @projects = current_user.projects.includes(:submissions).with_attached_screenshot.order(created_at: :desc)
+    @projects = current_user.projects.includes(submissions: { recording_attachment: :blob }).with_attached_screenshot.order(created_at: :desc)
     refresh_identity if params[:refresh] == "identity" # back from Hack Club Auth's age check
     sync_projects(@projects) if @projects.any? { |project| stale?(project) }
     @pickable = pickable_hackatime_projects
@@ -100,7 +100,7 @@ class ProjectsController < ApplicationController
         current_user.save!
         @project.ship!
       end
-      capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, hours: @project.hours })
+      capture_event("project_shipped", { project_id: @project.id, plan: @project.plan, kind: @project.kind, hours: @project.hours })
       PostHogLogs.info("project shipped", project_id: @project.id, plan: @project.plan, posthogDistinctId: current_user.posthog_distinct_id)
       redirect_to feedback_project_path(@project), notice: "Shipped! We'll review it. Check your projects page for the result."
     else
@@ -189,11 +189,11 @@ class ProjectsController < ApplicationController
   helper_method :test_ship?
 
   def project_params
-    params.expect(project: [ :name, :description, :repo_url, :playable_url, :plan, :screenshot, hackatime_projects: [] ])
+    params.expect(project: [ :name, :description, :repo_url, :kind, :playable_url, :plan, :screenshot, hackatime_projects: [] ])
   end
 
   def ship_project_params
-    params.expect(project: [ :description, :repo_url, :playable_url, :screenshot ])
+    params.expect(project: [ :description, :repo_url, :kind, :playable_url, :screenshot ])
   end
 
   # Pull the latest name, birthday and address from Hack Club Auth, so fixes made there show up here.

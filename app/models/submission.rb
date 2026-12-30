@@ -1,8 +1,10 @@
 # One ship of a project, frozen as it was shipped, and everything reviewers did with it.
 # Ported from Taiyaki (https://github.com/hackclub/taiyaki, MIT).
 #
-# pending -> approved -> paid (the final check, admins only)
+# pending -> approved -> paid
 #    \____________\-----> rejected: the project is un-shipped, and shipping again makes a new submission
+# An approved one has two flags, both for admins to work off: pending fraud (until the fraud check is
+# cleared) and pending fulfillment (until it's paid, which needs the fraud check first).
 class Submission < ApplicationRecord
   # Something a reviewer isn't allowed to do. The message is shown to them.
   class Refused < StandardError; end
@@ -36,18 +38,31 @@ class Submission < ApplicationRecord
   # The ones that go in the reviewer's draft. The others are only shown next to it.
   CLAUDE_DRAFTS = %w[technical_features analysis feedback duplicate_reason].freeze
 
+  # The reviewer's screen recording, if they made one. It goes to the maker with the verdict.
+  RECORDING_TYPES = %w[video/mp4 video/webm video/quicktime].freeze
+  RECORDING_MAX = 90.megabytes
+
   belongs_to :project
   belongs_to :reviewed_by, class_name: "User", optional: true
   belongs_to :escalated_by, class_name: "User", optional: true
   belongs_to :claimed_by, class_name: "User", optional: true
   belongs_to :paid_by, class_name: "User", optional: true
+  belongs_to :fraud_checked_by, class_name: "User", optional: true
+  has_one_attached :recording
   has_many :events, class_name: "ReviewEvent", dependent: :destroy
 
   enum :status, { pending: "pending", approved: "approved", rejected: "rejected" }, validate: true
+  validate :recording_is_a_video, if: -> { attachment_changes.key?("recording") }
+
+  # The history line of the verdict just made here, which carries the DM.
+  attr_reader :verdict
 
   scope :queue, -> { pending.where(escalated_at: nil) }
   scope :second_review, -> { pending.where.not(escalated_at: nil) }
+  # Waiting with a draft from Claude that a person only has to check. outcome: "approved" or "rejected".
+  scope :claude_drafts, ->(outcome) { queue.where("claude_review->>'outcome' = ?", outcome) }
   scope :unpaid, -> { approved.where(paid_at: nil) }
+  scope :fraud_pending, -> { unpaid.where(fraud_checked_at: nil) }
   scope :paid, -> { where.not(paid_at: nil) }
   scope :free_for, ->(user) {
     where("claimed_by_id IS NULL OR claimed_by_id = ? OR claim_heartbeat_at < ?", user.id, CLAIM_LASTS.ago)
@@ -67,6 +82,8 @@ class Submission < ApplicationRecord
   def over_age? = user.age.to_i > Clanker::MAX_AGE
   def paid? = paid_at.present?
   def unpaid? = approved? && !paid?
+  def fraud_pending? = unpaid? && fraud_checked_at.nil?
+  def fulfillment_pending? = unpaid?
   def escalated? = escalated_at.present?
 
   # --- Telescreen: the Fraud Squad checks the hours of everything a reviewer approved ---
@@ -82,7 +99,7 @@ class Submission < ApplicationRecord
     return "Paid" if paid?
     return "Approved" unless reviewable_by?(person)
     return "Approved, but Telescreen found fraud" if telescreen_fraud?
-    telescreen_waiting? ? "Approved, waiting for Telescreen" : "Approved, needs the final check"
+    telescreen_waiting? ? "Approved, waiting for Telescreen" : "Approved"
   end
 
   # Hours are worth money, so nobody reviews their own project. (In development there's only you.)
@@ -204,7 +221,7 @@ class Submission < ApplicationRecord
       update!(status: "approved", approved_hours: hours, feedback: feedback.presence, analysis: analysis, **evidence,
         reviewed_by: by, reviewed_at: now, **NO_CLAIM)
       project.update!(approved_at: now, reviewed_by: by, review_note: feedback.presence)
-      log "approved", by, hours: hours.to_s("F"), feedback: feedback.presence, analysis: analysis
+      @verdict = log "approved", by, hours: hours.to_s("F"), feedback: feedback.presence, analysis: analysis
     end
   end
 
@@ -220,7 +237,7 @@ class Submission < ApplicationRecord
       update!(status: "rejected", feedback: feedback, **reviewer, **NO_CLAIM)
       project.update!(shipped_at: nil, approved_at: nil, reviewed_by: by, review_note: feedback,
         rejected_for_good_at: for_good ? now : nil)
-      log for_good ? "rejected_for_good" : "sent_back", by, feedback: feedback
+      @verdict = log for_good ? "rejected_for_good" : "sent_back", by, feedback: feedback
     end
   end
 
@@ -243,7 +260,17 @@ class Submission < ApplicationRecord
     end
   end
 
-  # The final check: an admin confirms the hours and the justification, and that the plan was bought.
+  # Failing the fraud check is send_back!, usually for good.
+  def clear_fraud!(by:)
+    decide(by) do
+      refuse "Only admins can do the fraud check." unless by.admin?
+      refuse "There's no fraud check to do here." unless fraud_pending?
+      update!(fraud_checked_at: Time.current, fraud_checked_by: by)
+      log "fraud_cleared", by
+    end
+  end
+
+  # Fulfillment: an admin confirms the hours and the justification, and that the plan was bought.
   def pay!(by:, hours:, note:, justification:, **evidence)
     decide(by) do
       refuse "Only admins can do the final check." unless by.admin?
@@ -251,6 +278,7 @@ class Submission < ApplicationRecord
       refuse "Approve it first." unless approved?
       refuse "Telescreen found fraud, so this can't be paid." if telescreen_fraud?
       refuse "Telescreen hasn't checked this yet, so it can't be paid." if telescreen_waiting?
+      refuse "Clear the fraud check first." if fraud_pending?
       edited = edited_justification(justification)
       hours = parse_hours(hours)
       refuse "Add a note explaining why you changed it to #{hours.to_s("F")} hours." if note.blank? && hours != payable_hours
@@ -305,6 +333,12 @@ class Submission < ApplicationRecord
       refuse "Ships is down, so we can't check if another program already approved this repo. Try again in a few minutes.#{" Or look it up yourself and write what you found under \"If this repo was approved before\"." if by.admin?}"
     end
     refuse "They're over #{Clanker::MAX_AGE} now, so say why it still counts." if over_age? && written[:age_reason].blank?
+  end
+
+  def recording_is_a_video
+    return unless recording.attached?
+    errors.add(:recording, "must be an MP4, WebM or MOV video") unless RECORDING_TYPES.include?(recording.blob.content_type)
+    errors.add(:recording, "must be 90 MB or smaller") if recording.blob.byte_size > RECORDING_MAX
   end
 
   def refuse(message) = raise(Refused, message)

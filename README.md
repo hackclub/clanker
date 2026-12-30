@@ -19,7 +19,7 @@ Standard Rails: import maps, Turbo and Stimulus, with no build step and no inlin
 `app/javascript/controllers`. Three things to keep in mind:
 
 - Links and forms that end up on another site (logging in, linking Hackatime, shipping) need `data: { turbo: false }`.
-- The review page skips Turbo Drive, so the browser can ask before losing typed text.
+- The review page skips Turbo Drive, so the browser can ask before losing typed text or a recording.
 - Admin pages are never recorded by PostHog. The `session-recording` tag in the layout makes Turbo load the whole page
   again between admin and everything else, so keep it.
 
@@ -40,6 +40,9 @@ hack_club_auth:
 hackatime:
   client_id: ...
   client_secret: ...
+# the bot that DMs makers their review; without it verdicts still work, and the email still goes out
+slack:
+  bot_token: xoxb-...
 # production only
 r2:
   access_key_id: ...
@@ -62,7 +65,9 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 2. Add `https://<domain>/auth/callback` and `https://<domain>/hackatime/callback` to the two OAuth apps.
    The Hack Club Auth one also makes the age and address portals return to the site.
 3. Set `RAILS_MASTER_KEY` on the host and deploy the `Dockerfile`. The container runs `db:prepare` on start.
-4. Make yourself an admin (see Reviewing).
+4. Make a Slack app with the bot scopes `chat:write`, `files:write` and `im:write`, install it in the Hack Club
+   workspace and add its token to credentials as `slack.bot_token`.
+5. Make yourself an admin (see Reviewing).
 
 ## The home page
 
@@ -82,7 +87,9 @@ code (and stays 2 seconds longer), and someone who's back at the email box sees 
 (`app/views/start/_email.html.erb`).
 
 PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
-they switched browsers). Compare its count with how many people pressed the button inside the app.
+they switched browsers). `login_started` is sent when someone leaves for Hack Club Auth, and `login_failed` when they come
+back without being logged in, with a `reason`: `cancelled`, `lost_session` (their browser didn't keep our cookie),
+`wrong_state`, `hack_club_error` or `too_many_tries`. Someone who starts and never shows up again was lost on Hack Club Auth.
 
 ## The first project
 
@@ -123,6 +130,10 @@ here; if something is missing, the ship page saves what they've typed, then send
 back. The projects page also asks for the age check and address early, since the check can take a day. Birthday and
 address are encrypted in the database.
 
+People also pick what they made (`app/models/project_kind.rb`), and the form says what to link for it. The rules come from
+Hack Club's [submission guidelines](https://hackclub.gitbook.io/ysws-project-submission-guidelines/BLBRN8LIfoCZhFV6oMNR/what-makes-a-project-shipped).
+Only links that never count are refused, like a video of a website. Reviewers and Claude see the same rules and judge the rest.
+
 Screenshots are stored on local disk in development and on Cloudflare R2 in production. The page checks their size and
 type as soon as one is picked (`screenshot_controller.js`); the server checks again.
 
@@ -137,14 +148,22 @@ bin/rails "clanker:admin[someone@example.com]"
 ```
 
 - **Reviewers** see projects, but not real names, emails, birthdays or addresses. **Admins** see everything,
-  do the final check and download the CSVs. Nobody can review their own project (except in development).
+  do the fraud check and fulfillment, and download the CSVs. Nobody can review their own project (except in development).
 - Every ship is a `Submission`: a snapshot of the project, with its own verdict and history.
 - Opening a project claims it, so two people don't review it at once. A claim ends 90 seconds after the page closes.
 - A reviewer **approves** (with hours and an analysis), **sends back** (the maker sees the message and can ship
   again), **rejects for good**, or sends it to **second review**, which only admins can decide.
+- Approve and Send back open a window with the exact Slack DM. Once confirmed, the maker gets it on Slack and
+  [by email](#emails), and sees the message on their projects page. If one fails, the review says why and has a button to
+  send it again. "Not told yet" in the queue means neither got through.
+- A **screen recording** is optional: make one on the review page or upload it (MP4, WebM or MOV, up to 90 MB). It goes to the
+  maker with the DM and on their projects page.
+- This is only the ship review. Makers are told that a fraud review comes next and can take 3 to 5 working days. Their page
+  says the same whatever that finds.
 - An approved project goes to Telescreen, where the Fraud Squad checks its hours. See Telescreen below.
-- Then it waits for an admin's **final check**: confirm the hours and the justification, buy the plan,
-  mark it as paid. The CSV has the Unified YSWS Database's column names.
+- It's also **pending fraud** and **pending fulfillment** here. An admin clears the fraud check first (or sends the
+  project back), then does the **final check**: confirm the hours and the justification, buy the plan, mark it as paid.
+  Paying needs both our own fraud check and Telescreen's result. The CSV has the Unified YSWS Database's column names.
 - Hack Club's submission guidelines are enforced on approval: specific technical features, a reason whenever the hours
   aren't exactly the counted ones, and a reason if the repo was approved before or the maker is over 18 by now.
   They all end up in the justification, with the days Hackatime saw work on each project.
@@ -155,6 +174,9 @@ on commits, add a [gh-proxy](https://gh-proxy.hackclub.com) key to credentials a
 New projects can't ship after `Clanker::DEADLINE`. Projects that were shipped before and sent back still can.
 
 ## Claude's reviews
+
+`/admin/submissions/drafts` has Claude's drafts on one page, longest wait first. Each has the message, ready to edit, and
+one button for what Claude suggested. Anything else happens on the full review page.
 
 Claude reviews waiting projects through an MCP server at `/mcp` (`app/services/review_tools.rb`). It can only write
 drafts: a person still presses Approve or Send back.
@@ -186,7 +208,7 @@ and `bin/rails clanker:telescreen` does it right away. It works like [Taiyaki's]
 - It gets the name, links, Hackatime projects, and the maker's Slack and Hackatime IDs. No emails or addresses.
 - A project can't be marked as paid until there's a result. **Pass** goes to the final check, **pass with a deduction**
   too with those hours taken off, and **couldn't review** too with a warning. **Fraud** can't be paid.
-- The maker sees nothing of this. Until it's paid or sent back, their project just says it's waiting for review.
+- The maker never sees the result. Until it's paid or sent back, their project just says it's in fraud review.
 - After the final check, Telescreen is told if it was approved or rejected.
 
 To turn it on, Clanker needs an event in Telescreen with a **number** review field called `deflateHours`, for the hours to
@@ -211,15 +233,18 @@ A new column has to be made in Airtable before it's added to `AirtableMirror::FI
 ## Emails
 
 Emails go out through [Loops](https://loops.so) as transactional emails (`app/services/loops.rb`): one email to one person,
-who isn't added to a mailing list. The wording lives in Loops, with links to the live site. There's one so far:
+who isn't added to a mailing list. The wording lives in Loops, with links to the live site. These are the ones so far:
 
 | Email | When | Variables | Credential |
 |---|---|---|---|
 | Computer link | Someone on a phone presses "Email me the link" | `projectName`, `planName` | `loops.computer_link_id` |
+| Review result | A project is approved, sent back or rejected for good | `subject`, `opening`, `feedback` (a list, each line's words in `text`), `nextStep` | `loops.review_result_id` |
 
-To turn it on, make and publish the email in Loops with exactly those variables, then add its Transactional ID and an API
-key to credentials as `loops.computer_link_id` and `loops.api_key`, or to the host as `LOOPS_COMPUTER_LINK_ID` and
-`LOOPS_API_KEY`. Without both, the phone's share menu is the main button instead. Development sends real emails too once
+The review result's wording is in `ReviewEvent#wording`, so the email and the Slack DM always say the same.
+
+To turn one on, make and publish the email in Loops with exactly those variables, then add its Transactional ID and an API
+key to credentials (`loops.api_key`), or to the host as, say, `LOOPS_COMPUTER_LINK_ID` and `LOOPS_API_KEY`. Without the
+computer link, the phone's share menu is the main button instead. Development sends real emails too once
 they're set, except to `/dev_login`'s `@example.com` address, which Loops accepts but never delivers.
 
 ## Not built yet

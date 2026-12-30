@@ -36,7 +36,7 @@ class HotwireTest < ActionDispatch::IntegrationTest
     assert_select "a[href='/auth/hackclub'][data-turbo=false]"
   end
 
-  test "the review page is always a real page load" do
+  test "the review page is always a real page load, with its panels in frames" do
     maker = User.create!(hca_id: "maker", first_name: "Maker", last_name: "Test")
     project = maker.projects.create!(name: "Robot", description: "A robot", repo_url: "https://example.com/robot", playable_url: "https://example.com/play",
       plan: "claude_pro", hackatime_projects: [ "robot" ], tracked_seconds: 4 * 3600, ai_seconds: 0)
@@ -45,5 +45,8 @@ class HotwireTest < ActionDispatch::IntegrationTest
     get path
     assert_select "meta[name=turbo-visit-control][content=reload]"
     assert_select ".review[data-turbo=false]"
+    %w[readme github ships].each { |panel| assert_select "turbo-frame#panel_#{panel}[src='#{path}/#{panel}']" }
+    get "#{path}/github" # not a GitHub repo, so this is the error, which has to be in the frame too
+    assert_select "turbo-frame#panel_github"
   end
 end

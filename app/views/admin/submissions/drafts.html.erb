@@ -1,0 +1,21 @@
+<% content_for :title, "Clanker: Claude's drafts" %>
+<p class="small"><%= link_to "<< Queue", admin_root_path %></p>
+<h2 style="margin-top: 0 !important">Claude's drafts</h2>
+<p>Try the project, read the message, fix what's off, then send it. Nothing goes out until you press the button.</p>
+<p>
+  [
+  <% Admin::SubmissionsController::DRAFTS.each_with_index do |(outcome, name), i| %>
+    <%= " | " unless i.zero? %>
+    <% label = "#{name} (#{@counts[outcome]})" %>
+    <%= outcome == @outcome ? tag.b(label) : link_to(label, drafts_admin_submissions_path(outcome: outcome)) %>
+  <% end %>
+  ]
+</p>
+
+<% if @submissions.empty? %><p>Nothing here. All done!</p><% end %>
+<% @submissions.each do |submission| %>
+  <%= render "draft_card", submission: submission %>
+<% end %>
+<% if @counts[@outcome] > @submissions.size %>
+  <p><%= link_to "Show the next ones", drafts_admin_submissions_path(outcome: @outcome), class: "btn" %> <span class="small">Once you're done with these.</span></p>
+<% end %>

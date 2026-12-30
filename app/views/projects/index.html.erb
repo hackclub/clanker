@@ -26,22 +26,32 @@
     <% elsif !project.shipped? && project.review_note.present? %>
       <p class="flash"><b>Sent back by a reviewer:</b> <%= project.review_note %> Fix it, then ship again.</p>
     <% end %>
+    <% latest = project.submissions.max_by(&:created_at) %>
+    <% if latest && !latest.pending? && latest.recording.attached? %>
+      <details><summary>Watch your reviewer's screen recording</summary><%= recording_video latest %></details>
+    <% end %>
     <p class="small"><% if project.repo_url.present? %><%= link_to project.repo_url, project.repo_url, rel: "noopener nofollow" %> &nbsp;|&nbsp; <% end %>Going for <b><%= project.plan_info.name %></b></p>
     <% if project.screenshot.attached? %>
       <%= image_tag screenshot_project_path(project), alt: "Screenshot of #{project.name}", class: "shot" %>
     <% end %>
     <% if project.shipped? %>
-      <%# An approval stays between reviewers until the final check, since Telescreen can still find something. %>
-      <% feedback = project.submissions.max_by(&:created_at)&.feedback if project.fulfilled? %>
+      <%# Every approved project says it's in fraud review, whatever that finds, so nobody can tell from here if theirs is held. %>
+      <% approved = latest&.approved? %>
+      <% feedback = latest&.feedback if project.fulfilled? || approved %>
       <% if feedback.present? %><p><b>From your reviewer:</b> <%= feedback %></p><% end %>
       <% if project.fulfilled? %>
         <p><b>Done!</b> Your <%= project.plan_info.name %> plan has been sent. Check your email.</p>
+      <% elsif approved %>
+        <p><b>Your project passed its ship review!</b> Next up is a fraud review, where we double-check the hours. That can take 3 to 5 working days, but we're trying to be faster.</p>
+        <p>Once it's through, we send your <%= project.plan_info.name %> plan to your email. You don't need to do anything.</p>
+        <p class="small">Questions? Ask in <%= slack_channel %>.</p>
       <% else %>
         <p><b>Shipped <%= project.shipped_at.strftime("%b %-d, %Y") %>. Now it's our turn!</b> Here's what happens next:</p>
         <ol>
-          <li>Someone at Hack Club tries your project and checks your hours. This takes about a week.</li>
+          <li>Someone at Hack Club tries your project. This takes about a week.</li>
           <li>If something needs fixing, they'll leave you a note here. Fix it and ship again.</li>
-          <li>If it's all good, we pay for your month of <%= project.plan_info.name %> and send it to your email.</li>
+          <li>If it passes, a fraud review double-checks your hours. That can take 3 to 5 working days, but we're trying to be faster.</li>
+          <li>Then we pay for your month of <%= project.plan_info.name %> and send it to your email.</li>
         </ol>
         <p class="small">You don't need to do anything for now. Questions? Ask in <%= slack_channel %>.</p>
       <% end %>

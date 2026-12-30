@@ -27,7 +27,10 @@ class ApplicationController < ActionController::Base
   # logged and ignored.
   def capture_event(event, properties = {}, user: current_user)
     properties = { device: phone? ? "phone" : "computer", app: helpers.in_app_browser }.compact.merge(properties)
-    properties["$process_person_profile"] = false unless user # like the browser: no profile until they log in
+    unless user # like the browser: no profile until they log in, and the same session, which ties it to their recording
+      properties["$process_person_profile"] = false
+      properties["$session_id"] = posthog_cookie["$sesid"][1] if posthog_cookie["$sesid"].is_a?(Array)
+    end
     PostHog.capture(distinct_id: user&.posthog_distinct_id || visitor_id, event: event, properties: properties)
   rescue StandardError => error
     Rails.logger.warn("PostHog capture failed: #{error.message}")
@@ -36,12 +39,14 @@ class ApplicationController < ActionController::Base
   # Who PostHog thinks this is before they log in, so both sides count the same person. Logging in joins it to
   # their account. The cookie has an account's id instead when someone was logged in here before: not theirs to use.
   def visitor_id
-    session[:visitor_id] ||= begin
-      id = JSON.parse(cookies["ph_#{Clanker.posthog_token}_posthog"].presence || "{}")["distinct_id"].to_s
-      id.match?(/\A\h{8}(-\h{4}){3}-\h{12}\z/) ? id : SecureRandom.uuid
-    rescue JSON::ParserError, TypeError, NoMethodError
-      SecureRandom.uuid
-    end
+    session[:visitor_id] ||= posthog_cookie["distinct_id"].to_s[/\A\h{8}(-\h{4}){3}-\h{12}\z/] || SecureRandom.uuid
+  end
+
+  # What PostHog keeps in their browser. Empty with an ad blocker, and it can be nonsense, since it's theirs to edit.
+  def posthog_cookie
+    @posthog_cookie ||= JSON.parse(cookies["ph_#{Clanker.posthog_token}_posthog"].to_s.scrub).then { |cookie| cookie.is_a?(Hash) ? cookie : {} }
+  rescue JSON::ParserError
+    @posthog_cookie = {}
   end
 
   def require_user!

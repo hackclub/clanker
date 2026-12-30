@@ -17,10 +17,7 @@
     <%= project_form.label :repo_url do %>Repo link (public, open source, with a README)
       <%= project_form.text_field :repo_url, required: true, placeholder: "https://github.com/you/project", inputmode: "url" %>
     <% end %>
-    <%= project_form.label :playable_url do %>Link where anyone can try it
-      <%= project_form.text_field :playable_url, required: true, placeholder: "https://", inputmode: "url" %>
-    <% end %>
-    <p class="hint">A website, a download, or a demo. Not a video, not just the source code, and not on Streamlit or Render. Hardware: link a demo video of it working (YouTube, Vimeo or GitHub, not Google Drive).</p>
+    <%= render "link_fields", form: project_form, project: @project, needed: true %>
     <%= render "screenshot_field", form: project_form, project: @project %>
 
   <% end %>

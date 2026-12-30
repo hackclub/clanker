@@ -1,0 +1,14 @@
+<%# Whether the maker got the last verdict, on Slack and by email. %>
+<% if @dm %>
+  <% [ [ "DM", @dm.dm_sent_at, @dm.dm_sending?, @dm.dm_error, resend_dm_admin_submission_path(@submission) ],
+       [ "email", @dm.email_sent_at, @dm.email_sending?, @dm.email_error, resend_email_admin_submission_path(@submission) ] ].each do |name, sent_at, sending, error, path| %>
+    <% if sent_at %>
+      <p>The <%= name %> about this was sent <%= ago(sent_at) %>.</p>
+    <% elsif sending %>
+      <p>The <%= name %> about this is being sent.</p>
+    <% else %>
+      <div class="flash"><b>The <%= name %> about this wasn't sent.</b> <%= "#{error.delete_suffix(".")}." if error %>
+        <%= button_to "Send it again", path, class: "btn" %></div>
+    <% end %>
+  <% end %>
+<% end %>

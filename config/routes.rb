@@ -22,16 +22,19 @@ Rails.application.routes.draw do
     get :screenshot, on: :member, to: "screenshots#show"
   end
 
+  get "submissions/:id/recording", to: "recordings#show", as: :submission_recording
+
   namespace :admin do
     root "submissions#index"
     get "user", to: redirect("/admin/users")
     get "projects", to: redirect("/admin")
     resources :submissions, only: [ :index, :show ] do
       get :next, on: :collection
+      get :drafts, on: :collection
       member do
-        %i[claim heartbeat draft approve send_back escalate return_to_queue pay].each { |action| post action }
+        %i[claim heartbeat draft approve send_back escalate return_to_queue preview recording resend_dm resend_email clear_fraud pay].each { |action| post action }
         # Reloading after a refused decision asks for the same address again, so go back to the review.
-        %i[draft approve send_back escalate return_to_queue pay].each { |action| get action, to: redirect("/admin/submissions/%{id}") }
+        %i[draft approve send_back escalate return_to_queue clear_fraud pay].each { |action| get action, to: redirect("/admin/submissions/%{id}") }
         delete :claim, action: :release
         put :checklist
         # Panels the review page loads once it's open, since they wait on other services.

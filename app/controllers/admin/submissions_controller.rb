@@ -5,13 +5,15 @@ require "csv"
 class Admin::SubmissionsController < ApplicationController
   include ActiveStorage::SetCurrent
   before_action :require_reviewer!
-  before_action :set_submission, except: [ :index, :next ]
+  before_action :set_submission, except: [ :index, :next, :drafts ]
   rescue_from Submission::Refused, with: :show_refusal
+  helper_method :form_values
 
   TABS = {
     "waiting" => [ "Waiting", ->(_) { Submission.queue } ],
     "second" => [ "Second review", ->(_) { Submission.second_review } ],
-    "approved" => [ "Final check", ->(_) { Submission.unpaid } ],
+    "fraud" => [ "Pending fraud", ->(_) { Submission.fraud_pending } ],
+    "approved" => [ "Pending fulfillment", ->(_) { Submission.unpaid } ],
     "paid" => [ "Paid", ->(_) { Submission.paid } ],
     "sent_back" => [ "Sent back", ->(_) { Submission.rejected } ],
     "mine" => [ "My reviews", ->(user) { Submission.where(reviewed_by: user) } ]
@@ -23,9 +25,12 @@ class Admin::SubmissionsController < ApplicationController
     "least_hours" => [ "Least hours", { tracked_seconds: :asc } ]
   }.freeze
   PER_PAGE = 50
+  # Claude's drafts by what it would do. Send backs first: those makers have something to fix.
+  DRAFTS = { "rejected" => "Would send back", "approved" => "Would approve" }.freeze
+  DRAFTS_PER_PAGE = 10
 
   # The demo is shown in a frame, so this one page may frame other sites.
-  content_security_policy(only: [ :show, :approve, :send_back, :escalate, :return_to_queue, :pay, :draft ]) do |policy|
+  content_security_policy(only: [ :show, :approve, :send_back, :escalate, :return_to_queue, :clear_fraud, :pay, :draft ]) do |policy|
     policy.frame_src "https:", "http:"
   end
 
@@ -33,6 +38,7 @@ class Admin::SubmissionsController < ApplicationController
     @tab = TABS.key?(params[:tab]) ? params[:tab] : "waiting"
     @counts = TABS.transform_values { |_, scope| scope.call(current_user).count }
     @sort = SORTS.key?(params[:sort]) ? params[:sort] : (%w[paid sent_back mine].include?(@tab) ? "newest" : "oldest")
+    @drafts = drafts_for_me.values.sum(&:count)
     @query = params[:q].to_s.strip
     # Projects this person sent back before: they know what was wrong, so these are quickest for them.
     @sent_back_by_me = Submission.rejected.where(reviewed_by: current_user).distinct.pluck(:project_id)
@@ -44,6 +50,7 @@ class Admin::SubmissionsController < ApplicationController
         @page = [ params[:page].to_i, 1 ].max
         @submissions = found.includes(:reviewed_by, :claimed_by, project: [ :user, { screenshot_attachment: :blob } ])
           .order(SORTS[@sort].last).order(:id).limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
+        @not_told = ReviewEvent.not_told.where(submission: @submissions.map(&:id)).pluck(:submission_id)
       end
       format.csv do
         require_admin!
@@ -72,7 +79,15 @@ class Admin::SubmissionsController < ApplicationController
     redirect_to admin_root_path, notice: skipped.any? ? "That's everything, apart from what you skipped." : "Nothing left to review right now."
   end
 
-  # --- Claims (called by review.js) ---
+  # Claude's drafts on one page, each with its own form, so a person can check and decide them one after another.
+  def drafts
+    found = drafts_for_me
+    @counts = found.transform_values(&:count)
+    @outcome = DRAFTS.key?(params[:outcome]) ? params[:outcome] : @counts.key(@counts.values.find(&:positive?)) || DRAFTS.keys.first
+    @submissions = found[@outcome].includes(project: [ :user, :submissions, { screenshot_attachment: :blob } ]).order(:created_at, :id).limit(DRAFTS_PER_PAGE)
+  end
+
+  # --- Claims (called by claim_controller.js) ---
 
   def claim
     return head(:forbidden) unless @submission.open_to?(current_user)
@@ -88,6 +103,55 @@ class Admin::SubmissionsController < ApplicationController
     head :no_content
   end
 
+  # --- The screen recording, the DM and the email ---
+
+  def recording
+    return render(plain: "You can't change this review.", status: :forbidden) unless @submission.open_to?(current_user)
+    return render(plain: "Pick a video first.", status: :unprocessable_entity) unless params[:recording].is_a?(ActionDispatch::Http::UploadedFile)
+    # By what's in it, not its name: a renamed file would reach the maker as a broken video.
+    unless Submission::RECORDING_TYPES.include?(Marcel::MimeType.for(params[:recording].tempfile))
+      return render(plain: "That isn't an MP4, WebM or MOV video.", status: :unprocessable_entity)
+    end
+    if @submission.recording.attach(params[:recording])
+      head :no_content
+    else
+      render plain: @submission.errors.full_messages.to_sentence, status: :unprocessable_entity
+    end
+  end
+
+  # What the confirm window shows. Makes the verdict and undoes it, so it finds the same problems
+  # and writes the same DM as the real thing.
+  def preview
+    text = nil
+    gather_evidence if params[:decision] == "approve"
+    Submission.transaction do
+      text = decide!(params[:decision]).dm_text
+      raise ActiveRecord::Rollback
+    end
+    @submission.reload
+    render partial: "dm_preview", formats: [ :html ], locals: { text: text } # our JavaScript asks for JSON everywhere
+  rescue Submission::Refused => error
+    render plain: error.message, status: :unprocessable_entity
+  end
+
+  def resend_dm
+    event = @submission.events.with_dm.order(:id).last
+    if event.nil? || event.dm_sent_at || event.dm_sending?
+      return redirect_to(admin_submission_path(@submission), alert: "There's no unsent DM here.")
+    end
+    ReviewDmJob.perform_later(event)
+    redirect_to admin_submission_path(@submission), notice: "Sending the DM. Reload in a minute to see if it worked."
+  end
+
+  def resend_email
+    event = @submission.events.with_dm.order(:id).last
+    if event.nil? || event.email_sent_at || event.email_sending?
+      return redirect_to(admin_submission_path(@submission), alert: "There's no unsent email here.")
+    end
+    ReviewEmailJob.perform_later(event)
+    redirect_to admin_submission_path(@submission), notice: "Sending the email. Reload in a minute to see if it worked."
+  end
+
   # --- Decisions ---
 
   def draft
@@ -96,17 +160,17 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def approve
-    @submission.measure_hackatime!
-    @submission.find_duplicates!
-    @submission.approve!(by: current_user, **verdict_params)
+    decide_and_tell!("approve")
     capture_event("project_approved", event_properties.merge(hours: @submission.approved_hours.to_f))
-    redirect_to admin_root_path, notice: "Approved #{@submission.name}. #{Telescreen.on? ? "Telescreen checks the hours next, then an admin does the final check." : "An admin does the final check next."}"
+    return show_decided if from_drafts?
+    redirect_to admin_root_path, notice: "Approved #{@submission.name}. #{"Telescreen checks the hours next. " if Telescreen.on?}It's now pending fraud and pending fulfillment."
   end
 
   def send_back
-    for_good = params[:for_good] == "1"
-    @submission.send_back!(by: current_user, feedback: params[:feedback].to_s.strip, for_good: for_good)
+    decide_and_tell!("send_back")
+    for_good = @submission.verdict.action == "rejected_for_good"
     capture_event("project_sent_back", event_properties.merge(for_good: for_good))
+    return show_decided if from_drafts?
     redirect_to admin_root_path, notice: for_good ? "Rejected #{@submission.name} for good." : "Sent #{@submission.name} back."
   end
 
@@ -120,10 +184,14 @@ class Admin::SubmissionsController < ApplicationController
     redirect_to admin_submission_path(@submission), notice: "Back in the normal queue."
   end
 
+  def clear_fraud
+    @submission.clear_fraud!(by: current_user)
+    redirect_to admin_submission_path(@submission), notice: "Fraud check cleared. It's still pending fulfillment."
+  end
+
   def pay
-    if current_user.admin? && @submission.unpaid?
-      @submission.measure_hackatime!
-      @submission.find_duplicates!
+    if current_user.admin? && @submission.unpaid? && !@submission.fraud_pending?
+      gather_evidence
     end
     @submission.pay!(by: current_user, hours: params[:approved_hours], note: params[:note].to_s.strip, justification: params[:justification], **evidence_params)
     capture_event("project_fulfilled", event_properties)
@@ -159,28 +227,78 @@ class Admin::SubmissionsController < ApplicationController
     raise ActionController::RoutingError, "Not Found" unless @submission.reviewable_by?(current_user)
   end
 
+  # Approves or sends back, with the DM saved next to the verdict. Returns the verdict.
+  def decide!(decision)
+    case decision
+    when "approve"
+      Submission.transaction { @submission.approve!(by: current_user, **verdict_params); save_dm }
+    when "send_back"
+      Submission.transaction do
+        @submission.send_back!(by: current_user, feedback: params[:feedback].to_s.strip, for_good: params[:for_good] == "1")
+        save_dm
+      end
+    else
+      raise ActionController::BadRequest, "Unknown decision"
+    end
+    @submission.verdict
+  end
+
+  def save_dm = @submission.verdict.tap { |verdict| verdict.update!(dm_text: verdict.compose_dm(projects_url: projects_url)) }
+
+  # The maker hears about it on Slack and by email. Neither can undo the verdict.
+  def decide_and_tell!(decision)
+    gather_evidence if decision == "approve"
+    verdict = decide!(decision)
+    ReviewDmJob.perform_later(verdict)
+    ReviewEmailJob.perform_later(verdict)
+  end
+
+  # Not their own projects, or ones someone has open right now.
+  def drafts_for_me
+    free = Submission.free_for(current_user)
+    free = free.not_owned_by(current_user) unless Rails.env.development?
+    DRAFTS.keys.index_with { |outcome| Submission.claude_drafts(outcome).merge(free) }
+  end
+
+  # Whether a card on the drafts page sent this. Only that card gets replaced, so what's typed in the others stays.
+  def from_drafts? = turbo_frame_request_id == helpers.dom_id(@submission, :draft)
+
+  def show_decided = render(partial: "draft_decided", locals: { submission: @submission })
+
+  # Asks other services, so never inside a transaction. The answers are saved.
+  def gather_evidence
+    @submission.measure_hackatime!
+    @submission.find_duplicates!
+  end
+
   def load_page
     @project = @submission.project
     @maker = @project.user
     @open = @submission.open_to?(current_user)
+    @dm = @submission.events.with_dm.order(:id).last
     @ships = @project.submissions.order(:created_at).to_a
     # Ships and what was done with them, newest first.
     @history = (@ships.each_with_index.map { |ship, i| [ ship.created_at, ship, i ] } +
       ReviewEvent.where(submission: @ships).includes(:user).map { |event| [ event.created_at, event, nil ] }).sort_by(&:first).reverse
-    # What the forms show: what was just typed if it was refused, otherwise what's saved.
-    @form = {
-      approved_hours: params[:approved_hours] || (@submission.unpaid? ? @submission.payable_hours : @submission.approved_hours || @submission.counted_hours).to_s,
-      feedback: params[:feedback] || @submission.feedback,
-      analysis: params[:analysis] || @submission.analysis,
+    @form = form_values(@submission)
+  end
+
+  # What the forms show: what was just typed if it was refused, otherwise what's saved.
+  def form_values(submission)
+    {
+      approved_hours: params[:approved_hours] || (submission.unpaid? ? submission.payable_hours : submission.approved_hours || submission.counted_hours).to_s,
+      feedback: params[:feedback] || submission.feedback,
+      analysis: params[:analysis] || submission.analysis,
       note: params[:note],
-      justification: params[:justification] || @submission.full_justification,
-      **Submission::EVIDENCE.index_with { |key| params[key] || @submission[key] }
+      justification: params[:justification] || submission.full_justification,
+      **Submission::EVIDENCE.index_with { |key| params[key] || submission[key] }
     }
   end
 
   # Shows the page again with everything they typed still in it.
   def show_refusal(error)
     @submission.reload
+    return render(partial: "draft_card", locals: { submission: @submission, problem: error.message }, status: :unprocessable_entity) if from_drafts?
     flash.now[:alert] = error.message
     load_page
     render :show, status: :unprocessable_entity
@@ -202,9 +320,14 @@ class Admin::SubmissionsController < ApplicationController
   end
 
   def render_panel
-    render partial: "admin/submissions/#{action_name}", locals: yield
+    show_panel render_to_string(partial: "admin/submissions/#{action_name}", locals: yield)
   rescue Github::Error, Ships::Error => error
-    render html: helpers.tag.p(error.message, class: "dim")
+    show_panel helpers.tag.p(error.message, class: "dim")
+  end
+
+  # Each panel is a Turbo Frame that the page fills in once it's open.
+  def show_panel(html)
+    render html: helpers.turbo_frame_tag("panel_#{action_name}") { html }
   end
 
   def search(submissions)

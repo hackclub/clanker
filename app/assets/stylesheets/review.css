@@ -45,9 +45,25 @@
 .readme h1 { font-size: 30px; }
 .readme h2 { font-size: 24px; }
 .readme table { font-size: 15px; display: block; overflow-x: auto; }
-#claimed { border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); background: var(--chrome); padding: 18px; max-width: 480px; font-family: var(--ui); }
 
 @media (max-width: 1100px) {
   .review-columns { grid-template-columns: minmax(0, 1fr); }
   .review-main { order: -1; }
 }
+
+/* Screen recordings and the confirm window. */
+.recording { display: block; width: 100%; max-width: 640px; max-height: 50vh; background: #000; margin: 10px 0; }
+.recorder { border: 1px solid var(--mid); padding: 12px; margin-bottom: 14px; }
+.recorder p { margin: 8px 0 0; }
+.recorder [role="status"]:empty { display: none; }
+.popup { border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); background: var(--chrome); padding: 18px; max-width: 480px; font-family: var(--ui); }
+dialog.confirm { width: min(680px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); overflow-y: auto; }
+.dm { background: #fff; border: 1px solid var(--mid); padding: 14px; margin-bottom: 14px; }
+.dm .quote { border-left: 4px solid #bbb; margin-right: 10px; }
+
+turbo-frame { display: block; }
+
+/* Claude's drafts: the project on the left, what gets sent on the right. */
+.draft { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; border: 2px solid; border-color: var(--chrome) var(--lo) var(--lo) var(--chrome); padding: 16px 18px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.draft .shot { max-width: 100%; max-height: 220px; margin-bottom: 10px; }
+@media (max-width: 800px) { .draft { grid-template-columns: minmax(0, 1fr); } }

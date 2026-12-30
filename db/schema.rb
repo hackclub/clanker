@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -74,6 +74,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.boolean "three_hour_deal", default: false, null: false
     t.integer "ai_seconds"
     t.boolean "plan_by_tracked_hours", default: false, null: false
+    t.string "kind"
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
   end
@@ -84,6 +85,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.string "action", null: false
     t.jsonb "details", default: {}, null: false
     t.datetime "created_at", null: false
+    t.text "dm_text"
+    t.datetime "dm_started_at"
+    t.datetime "dm_sent_at"
+    t.string "dm_error"
+    t.datetime "email_started_at"
+    t.datetime "email_sent_at"
+    t.string "email_error"
     t.index ["submission_id"], name: "index_review_events_on_submission_id"
     t.index ["user_id"], name: "index_review_events_on_user_id"
   end
@@ -145,8 +153,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.datetime "telescreen_failed_at"
     t.jsonb "claude_review", default: {}, null: false
     t.datetime "claude_reviewed_at"
+    t.datetime "fraud_checked_at"
+    t.bigint "fraud_checked_by_id"
     t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
     t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
+    t.index ["fraud_checked_by_id"], name: "index_submissions_on_fraud_checked_by_id"
     t.index ["paid_by_id"], name: "index_submissions_on_paid_by_id"
     t.index ["project_id"], name: "index_submissions_on_project_id"
     t.index ["project_id"], name: "index_submissions_one_pending_per_project", unique: true, where: "((status)::text = 'pending'::text)"
@@ -194,6 +205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
   add_foreign_key "submissions", "projects"
   add_foreign_key "submissions", "users", column: "claimed_by_id", on_delete: :nullify
   add_foreign_key "submissions", "users", column: "escalated_by_id", on_delete: :nullify
+  add_foreign_key "submissions", "users", column: "fraud_checked_by_id", on_delete: :nullify
   add_foreign_key "submissions", "users", column: "paid_by_id", on_delete: :nullify
   add_foreign_key "submissions", "users", column: "reviewed_by_id", on_delete: :nullify
 end

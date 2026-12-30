@@ -16,9 +16,7 @@
       <%= form.text_area :description, rows: 3 %>
     <% end %>
 
-    <%= form.label :playable_url do %>Link where anyone can try it (needed before you ship)
-      <%= form.text_field :playable_url, placeholder: "https://", inputmode: "url" %>
-    <% end %>
+    <%= render "projects/link_fields", form: form, project: project %>
 
     <%= render "screenshot_field", form: form, project: project %>
     <%= render "words" %>

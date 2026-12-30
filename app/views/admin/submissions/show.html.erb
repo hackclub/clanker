@@ -1,12 +1,21 @@
 <% content_for :title, "Clanker: Review #{@submission.name}" %>
-<%# A real page load, not Turbo: review.js starts once per page. %>
-<% content_for :head do %><meta name="turbo-visit-control" content="reload"><%= javascript_include_tag "review", defer: true %><% end %>
+<%# Always a real page load, in and out: the browser then asks before losing what was typed or recorded,
+    and the page gets its own security policy, which lets it show demos. %>
+<% turbo_page_requires_reload %>
+<% deciding = @submission.unpaid? && current_user.admin? %>
 <% path = admin_submission_path(@submission) %>
-<%= tag.div class: "review", id: "review", data: { url: path, claim: @open, queue: admin_root_path, turbo: false } do %>
+<%= tag.div class: "review", data: {
+      turbo: false, controller: "claim verdict unsaved",
+      claim_url_value: "#{path}/claim", claim_heartbeat_url_value: "#{path}/heartbeat", claim_enabled_value: @open,
+      verdict_preview_url_value: "#{path}/preview",
+      action: "submit->verdict#ask submit->unsaved#sent input->unsaved#typed beforeunload@window->unsaved#leave
+        recorder:busy->verdict#busy recorder:idle->verdict#idle recorder:busy->unsaved#busy recorder:idle->unsaved#idle
+        pageshow@window->verdict#reset pageshow@window->claim#returned pagehide@window->claim#release".squish } do %>
   <div class="review-bar">
     <%= link_to "<< Queue", admin_root_path %>
     <h2><%= @submission.name %></h2>
     <b class="tag"><%= @submission.approved? ? @submission.approved_label(current_user) : @submission.rejected? ? (@project.rejected_for_good? ? "Rejected for good" : "Sent back") : @submission.escalated? ? "In second review" : "Waiting" %></b>
+    <%= render "flags", submission: @submission %>
     <%= link_to "Skip to the next one >>", next_admin_submissions_path(skip: @submission.id) %>
   </div>
 
@@ -16,7 +25,7 @@
   <% if @submission.pending? && @submission.escalated? %>
     <p class="flash"><b>Second review</b>, from <%= @submission.escalated_by&.display_name || (@submission.claude_review["flag"] == @submission.escalation_note ? "Claude" : "someone") %> <%= ago(@submission.escalated_at) %>: <%= @submission.escalation_note %></p>
   <% end %>
-  <p class="flash" id="read-only" hidden><b>Read only:</b> <span data-holder></span> is reviewing this. <button type="button" class="btn" data-take-over>Take over</button></p>
+  <p class="flash" data-claim-target="banner" hidden><b>Read only:</b> <span data-claim-target="holder"></span> is reviewing this. <button type="button" class="btn" data-action="claim#takeOver">Take over</button></p>
 
   <div class="review-columns">
     <section class="review-side" aria-label="About this project">
@@ -55,14 +64,14 @@
 
       <% { "project" => @project, "user" => @maker }.each do |kind, record| %>
         <h3><label for="note_<%= kind %>">Notes on this <%= kind == "user" ? "person" : "project" %></label></h3>
-        <fieldset>
-          <textarea id="note_<%= kind %>" rows="3" maxlength="5000" data-note="<%= admin_note_path(kind: kind, id: record.id) %>"><%= record.review_notes %></textarea>
-          <span class="dim" role="status">Only reviewers see this. Saves by itself.</span>
+        <fieldset data-controller="autosave" data-autosave-url-value="<%= admin_note_path(kind: kind, id: record.id) %>" data-action="change->autosave#save">
+          <textarea id="note_<%= kind %>" name="note" rows="3" maxlength="5000"><%= record.review_notes %></textarea>
+          <span class="dim" role="status" data-autosave-target="status">Only reviewers see this. Saves by itself.</span>
         </fieldset>
       <% end %>
 
       <h3>Other Hack Club programs</h3>
-      <div data-panel="<%= path %>/ships"><p class="dim">Looking it up...</p></div>
+      <%= turbo_frame_tag "panel_ships", src: "#{path}/ships", target: "_top" do %><p class="dim">Looking it up...</p><% end %>
 
       <h3>History</h3>
       <ul class="history">
@@ -70,59 +79,68 @@
       </ul>
     </section>
 
-    <section class="review-main" aria-label="Review">
-      <div class="tabs" role="tablist" hidden>
-        <% [ [ "readme", "Readme" ], [ "demo", "Demo" ], [ "card", "Project card" ], [ "verdict", @submission.unpaid? ? "Final check" : "Verdict" ] ].each do |id, name| %>
-          <button type="button" class="btn" role="tab" id="tab-<%= id %>" aria-controls="<%= id %>" aria-selected="false"><%= name %></button>
+    <%# After a refusal, or for the final check, the form is what matters. %>
+    <section class="review-main" aria-label="Review" data-controller="tabs" data-tabs-index-value="<%= alert.present? || deciding ? 3 : 0 %>">
+      <%= render "recorder" if @open %>
+      <div class="tabs" role="tablist" data-tabs-target="list" hidden>
+        <% [ [ "readme", "Readme" ], [ "demo", "Demo" ], [ "card", "Project card" ], [ "verdict", @submission.unpaid? ? "Fraud and fulfillment" : "Verdict" ] ].each do |id, name| %>
+          <button type="button" class="btn" role="tab" data-tabs-target="tab" data-action="tabs#open" id="tab-<%= id %>" aria-controls="<%= id %>" aria-selected="false"><%= name %></button>
         <% end %>
       </div>
 
-      <div id="readme" role="tabpanel" aria-labelledby="tab-readme">
-        <div class="readme" data-panel="<%= path %>/readme"><p class="dim">Loading the README...</p></div>
+      <div id="readme" role="tabpanel" data-tabs-target="panel" aria-labelledby="tab-readme">
+        <div class="readme"><%= turbo_frame_tag "panel_readme", src: "#{path}/readme", target: "_top" do %><p class="dim">Loading the README...</p><% end %></div>
       </div>
 
-      <div id="demo" role="tabpanel" aria-labelledby="tab-demo">
+      <div id="demo" role="tabpanel" data-tabs-target="panel" aria-labelledby="tab-demo">
         <p><%= outside_link @submission.playable_url %></p>
         <% if (frame = demo_frame_url(@submission.playable_url)) %>
-          <p><button type="button" class="btn" data-demo="<%= frame %>">Load it here</button> <span class="dim">Stays blank? The site doesn't allow being shown inside other pages, so open the link.</span></p>
+          <div data-controller="demo">
+            <p><button type="button" class="btn" data-action="demo#load">Load it here</button> <span class="dim">Stays blank? The site doesn't allow being shown inside other pages, so open the link.</span></p>
+            <template data-demo-target="template"><%= tag.iframe src: frame, title: "Demo", class: "demo-frame", sandbox: "allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock" %></template>
+          </div>
         <% end %>
       </div>
 
-      <div id="card" role="tabpanel" aria-labelledby="tab-card">
+      <div id="card" role="tabpanel" data-tabs-target="panel" aria-labelledby="tab-card">
         <% if @project.screenshot.attached? %>
           <%= image_tag screenshot_project_path(@project), alt: "Screenshot of #{@submission.name}", class: "shot wide" %>
         <% end %>
         <p class="kept"><%= @submission.description %></p>
+        <%= render "kind", submission: @submission %>
         <p>Try it: <%= outside_link @submission.playable_url %><br>Code: <%= outside_link @submission.repo_url %><br>Going for: <b><%= @submission.plan_info.name %></b> ($<%= @submission.plan_info.format_price %>/mo)</p>
       </div>
 
-      <div id="verdict" role="tabpanel" aria-labelledby="tab-verdict">
+      <div id="verdict" role="tabpanel" data-tabs-target="panel" aria-labelledby="tab-verdict">
+        <%= render "dm_status" %>
         <%= render "claude" %>
-        <%= render @submission.pending? ? "verdict" : @submission.unpaid? && current_user.admin? ? "final_check" : "outcome" %>
+        <%= render @submission.pending? ? "verdict" : deciding ? "final_check" : "outcome" %>
       </div>
     </section>
 
     <section class="review-side" aria-label="Checks">
       <h3>Checklist</h3>
-      <fieldset id="checklist" data-url="<%= path %>/checklist" <%= "disabled" unless @open %>>
+      <fieldset data-controller="autosave" data-autosave-url-value="<%= path %>/checklist" data-action="change->autosave#save" <%= "disabled" unless @open %>>
         <% Submission::CHECKLIST.each_with_index do |item, i| %>
-          <label class="check"><input type="checkbox" value="<%= i %>" <%= "checked" if @submission.checked_items.include?(i) %>><%= item %></label>
+          <label class="check"><input type="checkbox" name="items[]" value="<%= i %>" <%= "checked" if @submission.checked_items.include?(i) %>><%= item %></label>
         <% end %>
-        <span class="dim" role="status"></span>
+        <span class="dim" role="status" data-autosave-target="status"></span>
       </fieldset>
 
       <h3>Code</h3>
       <p><%= outside_link @submission.repo_url %></p>
-      <div data-panel="<%= path %>/github"><p class="dim">Loading commits...</p></div>
+      <%= turbo_frame_tag "panel_github", src: "#{path}/github", target: "_top" do %><p class="dim">Loading commits...</p><% end %>
     </section>
   </div>
 
-  <dialog id="claimed" aria-labelledby="claimed-title">
-    <h3 id="claimed-title"><span data-holder></span> is reviewing this</h3>
+  <%= render "confirm", id: "confirm-title" %>
+
+  <dialog class="popup" aria-labelledby="claimed-title" data-claim-target="dialog" data-action="close->claim#closed">
+    <h3 id="claimed-title"><span data-claim-target="holder"></span> is reviewing this</h3>
     <p>Taking over ends their review, so check with them first. You can also just look.</p>
     <div class="row">
-      <button type="button" class="btn" data-look>Just look</button>
-      <button type="button" class="btn" data-take-over>Take over</button>
+      <button type="button" class="btn" data-action="claim#look">Just look</button>
+      <button type="button" class="btn" data-action="claim#takeOver">Take over</button>
       <%= link_to "Back to the queue", admin_root_path, class: "btn" %>
     </div>
   </dialog>

@@ -170,6 +170,9 @@ a.btn:visited { color: #000; }
 .meter div { height: 100%; background: var(--title); min-width: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .hint { font-size: 17px; color: #333; }
+.kind { display: flex; flex-direction: column; gap: 12px; }
+.kind .hint, .kind .hint p, .kind .hint ul { margin: 0; }
+.kind .hint ul { margin-top: 6px; }
 input[type="date"], input[type="file"] {
   font-family: var(--mono);
   font-size: 18px;

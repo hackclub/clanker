@@ -37,6 +37,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
   test "every project that was ever shipped gets one row, and drafts don't" do
     waiting, back = project("Robot").tap(&:ship!), project("Boat").tap(&:ship!)
     draft = project("Draft")
+    record(back.submissions.first)
     back.submissions.first.send_back!(by: @reviewer, feedback: "No README")
 
     assert_equal 2, AirtableMirror.sync
@@ -68,6 +69,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
     assert_equal 0, AirtableMirror.sync
 
     ship.update!(paid_at: nil)
+    record(ship)
     ship.reload.send_back!(by: ada, feedback: "Broken")
     AirtableMirror.sync
     assert_empty row(robot).keys & decision
@@ -90,6 +92,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
   test "shipping again updates the same row" do
     robot = project("Robot").tap(&:ship!)
     AirtableMirror.sync
+    record(robot.submissions.first)
     robot.submissions.first.send_back!(by: @reviewer, feedback: "No README")
     robot.reload.update!(description: "Better")
     robot.ship!
@@ -139,6 +142,7 @@ class AirtableMirrorTest < ActiveSupport::TestCase
   private
 
   def person(name, **attributes) = User.create!(hca_id: name, first_name: name.capitalize, last_name: "Test", **attributes)
+  def record(ship) = ship.recording.attach(io: StringIO.new("\x1A\x45\xDF\xA3".b), filename: "review.webm", content_type: "video/webm")
 
   def project(name)
     @maker.projects.create!(name: name, description: "A #{name}", repo_url: "https://github.com/octocat/#{name}", playable_url: "https://example.com/play",
