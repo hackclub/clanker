@@ -1,4 +1,6 @@
 class ProjectsController < ApplicationController
+  STARTED = 15.minutes.to_i # tracked time that means it's working, and not just Hackatime's own test
+
   before_action :require_user!
   rate_limit to: 30, within: 1.minute, only: [ :create, :update, :ship, :feedback, :sync ],
     with: -> { redirect_to projects_path, alert: "Slow down a little and try again." }
@@ -25,6 +27,7 @@ class ProjectsController < ApplicationController
     @project.apply_totals(@totals, ai: fetch_ai(@project))
     if @project.save
       session.delete(:plan)
+      capture_progress(@project, seconds: 0, ready: false)
       capture_event("project_created", { project_id: @project.id, plan: @project.plan,
         hackatime_project_count: @project.hackatime_projects.size })
       redirect_to projects_path, notice: "Project created."
@@ -42,11 +45,12 @@ class ProjectsController < ApplicationController
   end
 
   def update
-    first_pick = @project.hackatime_projects.empty?
+    first_pick, before = @project.hackatime_projects.empty?, progress(@project)
     @project.assign_attributes(project_params)
     @project.apply_totals(@totals, ai: fetch_ai(@project))
     first_pick &&= @project.hackatime_projects.any?
     if @project.save
+      capture_progress(@project, **before)
       capture_event("hackatime_project_picked", { project_id: @project.id, plan: @project.plan,
         hackatime_project_count: @project.hackatime_projects.size }) if first_pick
       redirect_to projects_path, notice: (first_pick ? "Your hours are being counted now." : "Project saved.")
@@ -68,7 +72,10 @@ class ProjectsController < ApplicationController
   # The last step: project details, plus a check that the person's Hack Club account has
   # the name, birthday and address every YSWS submission needs.
   def ship_form
-    check_identity if shippable?
+    return unless shippable?
+    check_identity
+    capture_event("ship_page_opened", { project_id: @project.id, plan: @project.plan,
+      age_check: current_user.verification_status.presence || "not_started", has_address: current_user.address? })
   end
 
   # Whatever is filled in gets saved, shipped or not: the age check and the address are on another site,
@@ -242,9 +249,20 @@ class ProjectsController < ApplicationController
   def sync_projects(projects)
     totals = fetch_stats or return false
     projects.reject(&:shipped?).each do |project|
+      before = progress(project)
       project.apply_totals(totals, ai: fetch_ai(project))
-      project.save if project.changed?
+      capture_progress(project, **before) if project.changed? && project.save
     end
     true
+  end
+
+  def progress(project) = { seconds: project.seconds, ready: project.ready? }
+
+  # The two moments between making a project and shipping it: they've really started, and they have their hours.
+  # We only find out when they open a page here, so these can be late.
+  def capture_progress(project, seconds:, ready:)
+    details = { project_id: project.id, plan: project.plan }
+    capture_event("coding_started", details) if seconds < STARTED && project.seconds >= STARTED
+    capture_event("hours_reached", details.merge(hours: project.hours)) if !ready && project.ready?
   end
 end

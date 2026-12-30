@@ -3,6 +3,8 @@
   <%= form.label :email, "What's your email?" %>
   <div class="row">
     <%= form.email_field :email, value: params[:email].presence || session[:email], required: true, maxlength: 254, autocomplete: "email", placeholder: "you@example.com" %>
+    <label class="check"><%= check_box_tag :teen, "1", params[:teen] == "1", required: true %> I'm 13 to 18</label>
     <%= form.submit text, name: nil, class: "btn main big" %>
   </div>
+  <p class="small">We'll save your email so we can remind you if you don't finish. <a href="https://hackclub.com/privacy-and-terms" target="_blank" rel="noopener">Privacy</a></p>
 <% end %>

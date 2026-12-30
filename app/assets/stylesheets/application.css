@@ -260,6 +260,9 @@ a.btn.big { color: #fff; }
 /* Signing up */
 form.email { max-width: 640px; gap: 6px; }
 .email label { font-weight: bold; }
+.email .check { flex: 1 0 100%; order: 1; margin: 0; padding: 6px 0; font-weight: normal; }
+.email .check input { width: 22px; height: 22px; vertical-align: -4px; }
+@media (max-width: 640px) { .email .check { order: 0; } } /* above the button when they stack */
 .email input[type="email"] { flex: 1 1 260px; width: auto; min-width: 0; min-height: 56px; font-size: 22px; }
 .prizes { list-style: none; padding: 0; }
 .prizes li { margin: 0 0 8px; }

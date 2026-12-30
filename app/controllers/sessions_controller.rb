@@ -5,15 +5,19 @@ class SessionsController < ApplicationController
     session[:plan] = params[:plan] if Plan.keys.include?(params[:plan])
     # The app they came from, if any. The link says so when it opened their real browser, which can't tell.
     session[:from_app] = ApplicationHelper::IN_APP_BROWSERS.key?(params[:from]) ? params[:from] : helpers.in_app_browser
-    email = EmailToken.read(params[:email_token]) || session[:email] # filled in for them over there
-    redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state, login_hint: email),
+    session[:email] = EmailToken.read(params[:email_token]) || session[:email] # filled in for them over there
+    capture_event("login_started", { picked_plan: session[:plan], email_filled_in: session[:email].present?, from_app: session[:from_app] }.compact)
+    redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state, login_hint: session[:email]),
       allow_other_host: true
   rescue OauthClient::NotConfigured
     redirect_to start_path, alert: "Hack Club login isn't set up yet."
   end
 
   def callback
-    return redirect_to(start_path, alert: "Login was cancelled or expired. Try again.") if params[:error].present? || !valid_oauth_state?
+    if params[:error].present? || !valid_oauth_state?
+      capture_event("login_failed", { reason: params[:error].present? ? "cancelled" : "expired" })
+      return redirect_to(start_path, alert: "Login was cancelled or expired. Try again.")
+    end
 
     client = Providers.hack_club
     token = client.exchange(code: params[:code].to_s, redirect_uri: auth_callback_url)
@@ -25,21 +29,24 @@ class SessionsController < ApplicationController
     user.hca_token = token
     user.save!
 
-    plan, from_app = session[:plan], session[:from_app] # logging in starts a new session
+    Signup.finished(session[:email], user.email)
+
+    plan, from_app, visitor = session[:plan], session[:from_app], session[:visitor_id] # logging in starts a new session
     log_in(user)
     session[:plan] = plan if plan
-    identify_in_posthog(user)
+    identify_in_posthog(user, visitor: visitor)
     capture_event("user_logged_in", { is_new_user: is_new_user, picked_plan: plan, from_app: from_app,
       left_app: (helpers.in_app_browser.nil? if from_app) }.compact, user: user)
     PostHogLogs.info("user logged in", is_new_user: is_new_user, posthogDistinctId: user.posthog_distinct_id)
     redirect_to projects_path, notice: ("You're in! That was the boring part." if is_new_user)
   rescue OauthClient::Error, KeyError => error
     Rails.logger.warn("Hack Club login failed: #{error.message}")
+    capture_event("login_failed", { reason: "error" })
     redirect_to start_path, alert: "Hack Club login didn't work. Try again."
   end
 
   def destroy
-    capture_event("user_logged_out")
+    capture_event("user_logged_out") if current_user
     reset_session
     flash[:posthog_reset] = true # the layout calls posthog.reset() once, so the next visitor starts clean
     redirect_to root_path, notice: "Logged out."
@@ -66,8 +73,10 @@ class SessionsController < ApplicationController
 
   # Sets the person's properties on the stable distinct id (the user's primary key). Analytics must
   # never break login, so any failure is logged and ignored.
-  def identify_in_posthog(user)
+  def identify_in_posthog(user, visitor: nil)
     PostHog.identify(distinct_id: user.posthog_distinct_id, properties: user.posthog_properties)
+    # Joins what they did before logging in to their account.
+    PostHog.capture(distinct_id: user.posthog_distinct_id, event: "$identify", properties: { "$anon_distinct_id" => visitor }) if visitor
   rescue StandardError => error
     Rails.logger.warn("PostHog identify failed: #{error.message}")
   end

@@ -22,13 +22,26 @@ class ApplicationController < ActionController::Base
     session[:epoch] = user.session_epoch
   end
 
-  # Sends a PostHog event for the logged-in person. Analytics must never break a request, so
-  # any failure is logged and ignored.
+  # Sends a PostHog event, from here because ad blockers stop a lot of what the browser sends. Someone who
+  # isn't logged in yet goes by their visitor id. Analytics must never break a request, so any failure is
+  # logged and ignored.
   def capture_event(event, properties = {}, user: current_user)
-    return unless user
-    PostHog.capture(distinct_id: user.posthog_distinct_id, event: event, properties: properties)
+    properties = { device: phone? ? "phone" : "computer", app: helpers.in_app_browser }.compact.merge(properties)
+    properties["$process_person_profile"] = false unless user # like the browser: no profile until they log in
+    PostHog.capture(distinct_id: user&.posthog_distinct_id || visitor_id, event: event, properties: properties)
   rescue StandardError => error
     Rails.logger.warn("PostHog capture failed: #{error.message}")
+  end
+
+  # Who PostHog thinks this is before they log in, so both sides count the same person. Logging in joins it to
+  # their account. The cookie has an account's id instead when someone was logged in here before: not theirs to use.
+  def visitor_id
+    session[:visitor_id] ||= begin
+      id = JSON.parse(cookies["ph_#{Clanker.posthog_token}_posthog"].presence || "{}")["distinct_id"].to_s
+      id.match?(/\A\h{8}(-\h{4}){3}-\h{12}\z/) ? id : SecureRandom.uuid
+    rescue JSON::ParserError, TypeError, NoMethodError
+      SecureRandom.uuid
+    end
   end
 
   def require_user!

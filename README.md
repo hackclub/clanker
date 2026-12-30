@@ -67,8 +67,10 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 ## The home page
 
 People sign up in four steps: their email, the AI they want, how it works, and then Hack Club Auth
-(`app/controllers/start_controller.rb`). The email goes along as `login_hint`, so it's filled in there already. Nothing is
-saved until they're in: the email and the pick are only in the session. An email we know skips to the login. Pressing a
+(`app/controllers/start_controller.rb`). The email goes along as `login_hint`, so it's filled in there already.
+It's also saved, encrypted, so we can remind people who stop halfway (`app/models/signup.rb`). Logging in deletes it, and so
+does a week without trying again. Admins see the list on `/admin/users`. Nothing sends reminders yet. People have to say
+they're 13 to 18 first, because US law is stricter about younger children. An email we know skips to the login. Pressing a
 plan in the table skips the second step. People who are logged in see their next step instead (`app/models/nudge.rb`).
 
 Most visitors come from Instagram, whose built-in browser can lose logins: Hack Club Auth emails a code that only works in
@@ -90,8 +92,14 @@ So on a phone, the steps that need a computer are replaced by one screen (`app/v
 sending themselves a link to `/continue`, and for doing the age check and address. Visits to `/continue` in PostHog show how many
 people make it to their computer. To see it on yours, use the phone view in your browser's developer tools and reload.
 
-PostHog gets `project_created`, `hackatime_linked`, `hackatime_project_picked` (the first pick, when it wasn't made
-while creating the project) and `project_shipped`, so you can see where people stop.
+## The funnel
+
+The server tells PostHog about each step, because ad blockers hide about a third of people's browsers from it:
+`signup_email_entered`, `signup_rules_viewed`, `login_started`, `user_logged_in` (or `login_failed`, with a `reason`),
+`project_created`, `hackatime_linked`, `coding_started` (15 minutes tracked), `hours_reached`, `ship_page_opened` (with
+what's still missing) and `project_shipped`. Each one says the `device` and, inside something like Instagram, the `app`.
+`coding_started` and `hours_reached` are sent when someone opens a page here, so they can be late.
+`hackatime_project_picked` is the first pick, when it wasn't made while creating the project.
 
 ## How hours are counted
 

@@ -22,7 +22,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".nudge", 0
     %w[how plans rules faq].each { |id| assert_select "##{id}", 1, id }
 
-    post "/start", params: { email: " New@Example.com " }
+    post "/start", params: { email: " New@Example.com ", teen: "1" }
     assert_redirected_to "/start/prize"
     follow_redirect!
     assert_equal Plan.keys.sort, css_select(".prizes a").map { |link| link["href"][/plan=(\w+)/, 1] }.sort
@@ -39,12 +39,12 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "#plans ~ .tablewrap a[href=?]", "/start?plan=claude_max"
     get "/start?plan=claude_max"
     assert_select "h2", "Claude Max, nice choice!"
-    post "/start", params: { email: "new@example.com" }
+    post "/start", params: { email: "new@example.com", teen: "1" }
     assert_redirected_to "/start/rules"
     reset!
     get "/start?plan=free_money"
     assert_select "h2", "Let's get you a month of AI"
-    post "/start", params: { email: "new@example.com" }
+    post "/start", params: { email: "new@example.com", teen: "1" }
     get "/start/rules"
     assert_select "h2", "Here's how you get it"
     assert_includes response.body, "Build something for 4 hours."
@@ -52,7 +52,7 @@ class HomeTest < ActionDispatch::IntegrationTest
 
   test "an email that isn't one is asked for again, and no step works without it" do
     [ "", "me", "a@b c", "#{"a" * 250}@example.com" ].each do |email|
-      post "/start", params: { email: email }
+      post "/start", params: { email: email, teen: "1" }
       assert_response :unprocessable_entity
       assert_select "[role=alert]", /doesn't look right/
     end
@@ -62,9 +62,74 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a typed email is saved, encrypted, until they log in or a week goes by" do
+    get "/"
+    assert_select ".start-here form input[type=checkbox][name=teen][required]", 1
+    assert_select ".start-here form", /save your email/
+
+    2.times { post "/start", params: { email: " New@Example.com ", teen: "1" } }
+    get "/start/rules?plan=supergrok"
+    assert_equal [ [ "new@example.com", "supergrok" ] ], Signup.pluck(:email, :plan)
+    assert_no_match(/example/, Signup.connection.select_value("SELECT email FROM signups"))
+
+    sign_up
+    assert_empty Signup.all, "their account has it now"
+
+    Signup.remember("old@example.com")
+    travel_to(8.days.from_now) { Signup.remember("newer@example.com") }
+    assert_equal [ "newer@example.com" ], Signup.pluck(:email)
+  end
+
+  test "logging in with a different email than the one typed deletes that one too" do
+    post "/start", params: { email: "typo@example.com", teen: "1" }
+    Signup.remember("real@example.com")
+    sign_up(email: "Real@example.com")
+    assert_empty Signup.all
+  end
+
+  test "no email is saved without the age box, or when we already know them" do
+    post "/start", params: { email: "kid@example.com" }
+    assert_response :unprocessable_entity
+    assert_select "[role=alert]", /13 to 18/
+    assert_select "input[type=email][value='kid@example.com']"
+    get "/start/rules"
+    assert_redirected_to "/start"
+    User.create!(hca_id: "old", email: "old@example.com")
+    post "/start", params: { email: "old@example.com", teen: "1" }
+    assert_empty Signup.all
+  end
+
+  test "PostHog can follow one person from typing their email to being logged in, without hearing the email" do
+    events = posthog_events do
+      post "/start", params: { email: "new@example.com", teen: "1" }, headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
+      get "/start/rules?plan=claude_pro"
+      get "/auth/callback?error=access_denied"
+      sign_up
+    end
+    assert_equal %w[signup_email_entered signup_rules_viewed login_failed login_started $identify user_logged_in], events.map { |event| event[:event] }
+    visitor = events.first[:distinct_id]
+    assert_match(/\A\h{8}-/, visitor)
+    assert_equal [ visitor ], events.first(4).map { |event| event[:distinct_id] }.uniq
+    assert_equal [ User.last.id.to_s ], events.last(2).map { |event| event[:distinct_id] }.uniq
+    assert_equal visitor, events[4][:properties]["$anon_distinct_id"]
+    assert_equal({ device: "phone", app: "Instagram", known: false, "$process_person_profile" => false }, events.first[:properties])
+    assert_no_match(/example\.com/, events.to_s)
+  end
+
+  test "a visitor goes by the id PostHog gave their browser, but never by someone's account" do
+    browser_id = "01a2c811-4024-75e7-856b-eda6640ec381"
+    { { distinct_id: browser_id }.to_json => true, { distinct_id: "42" }.to_json => false, "nonsense" => false, "[]" => false, "3" => false }.each do |cookie, used|
+      reset!
+      cookies["ph__posthog"] = cookie
+      events = posthog_events { post "/start", params: { email: "new@example.com", teen: "1" } }
+      assert_equal used, events.first[:distinct_id] == browser_id, cookie
+      assert_match(/\A\h{8}-/, events.first[:distinct_id])
+    end
+  end
+
   test "an email we know goes straight to logging in" do
     User.create!(hca_id: "old", email: "Old@example.com")
-    post "/start", params: { email: "old@example.com" }
+    post "/start", params: { email: "old@example.com", teen: "1" }
     assert_redirected_to "/auth/hackclub"
     assert_equal "old@example.com", login_hint("/auth/hackclub")
   end
@@ -93,7 +158,7 @@ class HomeTest < ActionDispatch::IntegrationTest
   test "inside Instagram and the like the button works right there, with a way to a real browser" do
     [ "#{IPHONE} Instagram 350.0.0", "#{ANDROID} Instagram 350.0.0 Android" ].each do |browser|
       reset!
-      post "/start", params: { email: "new@example.com" }, headers: { "User-Agent" => browser }
+      post "/start", params: { email: "new@example.com", teen: "1" }, headers: { "User-Agent" => browser }
       get "/start/rules?plan=claude_pro", headers: { "User-Agent" => browser }
       assert_select ".signup a.btn[href='/auth/hackclub']", "Sounds good, let's go!"
       assert_select ".signup .small", /Login not working in Instagram\?/
@@ -108,7 +173,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_equal "new@example.com", login_hint("/auth/hackclub?#{url.split("?").last}")
     [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
       reset!
-      post "/start", params: { email: "new@example.com" }
+      post "/start", params: { email: "new@example.com", teen: "1" }
       get "/start/rules", headers: { "User-Agent" => browser }
       assert_select ".signup p", { text: /Login not working/, count: 0 }, browser
     end
@@ -197,22 +262,27 @@ class HomeTest < ActionDispatch::IntegrationTest
 
   # What a login says about the app it came from.
   def login_event(browser, **params)
+    events = posthog_events { sign_up(browser: browser, **params) }
+    events.find { |event| event[:event] == "user_logged_in" }[:properties].slice(:from_app, :left_app)
+  end
+
+  def posthog_events
     events, capture = [], PostHog.method(:capture)
     PostHog.define_singleton_method(:capture) { |**event| events << event }
-    sign_up(browser: browser, **params)
-    events.find { |event| event[:event] == "user_logged_in" }[:properties].slice(:from_app, :left_app)
+    yield
+    events
   ensure
     PostHog.define_singleton_method(:capture, capture)
   end
 
   # Goes through the real login, with Hack Club Auth's side made up.
-  def sign_up(browser: IPHONE, **params)
+  def sign_up(browser: IPHONE, email: "new@example.com", **params)
     real, identity = Providers.method(:hack_club), Providers.method(:hack_club_identity)
     client = Object.new
     client.define_singleton_method(:authorize_url) { |state:, **| "https://auth.hackclub.com/?state=#{state}" }
     client.define_singleton_method(:exchange) { |**| "token" }
     Providers.define_singleton_method(:hack_club) { client }
-    Providers.define_singleton_method(:hack_club_identity) { |_| { "id" => "ident!new", "first_name" => "New", "last_name" => "Person" } }
+    Providers.define_singleton_method(:hack_club_identity) { |_| { "id" => "ident!new", "primary_email" => email, "first_name" => "New", "last_name" => "Person" } }
     get "/auth/hackclub", params: params, headers: { "User-Agent" => browser }
     get "/auth/callback", params: { code: "x", state: response.location[/state=(\w+)/, 1] }, headers: { "User-Agent" => browser }
   ensure

@@ -143,6 +143,31 @@ class ProjectsTest < ActionDispatch::IntegrationTest
     assert_select "h1", "That picture is too big"
   end
 
+  test "PostHog hears once when someone has really started, and once when they have their hours" do
+    @maker.update!(hackatime_token: "token", hackatime_uid: "42")
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ])
+    events, capture = [], PostHog.method(:capture)
+    real = %i[hackatime_stats hackatime_ai_seconds].index_with { |name| Providers.method(name) }
+    seconds = 0
+    PostHog.define_singleton_method(:capture) { |**event| events << event[:event] }
+    Providers.define_singleton_method(:hackatime_stats) { |_| { totals: { "robot" => seconds }, trust_level: "blue" } }
+    Providers.define_singleton_method(:hackatime_ai_seconds) { |*| 0 }
+    { 60 => [], 20 * 60 => %w[coding_started], 3600 => [], 4 * 3600 => %w[hours_reached], 5 * 3600 => [] }.each do |tracked, heard|
+      seconds = tracked
+      events.clear
+      project.update!(synced_at: 1.hour.ago)
+      get "/projects"
+      assert_equal heard, events, tracked
+    end
+    events.clear
+    project.destroy!
+    post "/projects", params: { project: { name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ] } }
+    assert_equal %w[coding_started hours_reached project_created], events.sort
+  ensure
+    PostHog.define_singleton_method(:capture, capture)
+    real.each { |name, method| Providers.define_singleton_method(name, method) }
+  end
+
   test "linking Hackatime leads straight to the first project" do
     link = lambda do
       client = Object.new
