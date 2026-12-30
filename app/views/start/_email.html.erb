@@ -1,0 +1,8 @@
+<%# Can lead straight to Hack Club Auth, and Turbo can't follow a redirect to another site. %>
+<%= form_with url: start_path, class: "email", data: { turbo: false } do |form| %>
+  <%= form.label :email, "What's your email?" %>
+  <div class="row">
+    <%= form.email_field :email, value: params[:email].presence || session[:email], required: true, maxlength: 254, autocomplete: "email", placeholder: "you@example.com" %>
+    <%= form.submit text, name: nil, class: "btn main big" %>
+  </div>
+<% end %>

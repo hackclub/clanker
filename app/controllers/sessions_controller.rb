@@ -5,7 +5,8 @@ class SessionsController < ApplicationController
     session[:plan] = params[:plan] if Plan.keys.include?(params[:plan])
     # The app they came from, if any. The link says so when it opened their real browser, which can't tell.
     session[:from_app] = ApplicationHelper::IN_APP_BROWSERS.key?(params[:from]) ? params[:from] : helpers.in_app_browser
-    redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state),
+    email = EmailToken.read(params[:email_token]) || session[:email] # filled in for them over there
+    redirect_to Providers.hack_club.authorize_url(redirect_uri: auth_callback_url, state: new_oauth_state, login_hint: email),
       allow_other_host: true
   rescue OauthClient::NotConfigured
     redirect_to start_path, alert: "Hack Club login isn't set up yet."

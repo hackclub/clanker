@@ -15,31 +15,60 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_no_match(/\b(3|three) hours/i, response.body)
   end
 
-  test "one button goes straight to Hack Club Auth" do
+  test "signing up goes email, prize, rules, Hack Club Auth" do
     get "/"
-    assert_select ".start-here a.btn[href='/auth/hackclub'][data-turbo=false]", { count: 1, text: "Click here to start!" }
-    assert_select ".signup-bar a[href='/auth/hackclub'][data-turbo=false]"
-    assert_select ".menubar a[href='/auth/hackclub'][data-turbo=false]", "Start"
-    assert_select "#plans ~ .tablewrap a[href=?]", "/auth/hackclub?plan=claude_max"
+    assert_select ".start-here form[action='/start'][data-turbo=false] input[type=email][required]", 1
+    assert_select ".signup-bar a[href='/start']"
     assert_select ".nudge", 0
     %w[how plans rules faq].each { |id| assert_select "##{id}", 1, id }
 
+    post "/start", params: { email: " New@Example.com " }
+    assert_redirected_to "/start/prize"
+    follow_redirect!
+    assert_equal Plan.keys.sort, css_select(".prizes a").map { |link| link["href"][/plan=(\w+)/, 1] }.sort
+    get "/start/rules?plan=supergrok"
+    assert_select "h2", "Here's how you get SuperGrok"
+    assert_includes response.body, "Build something for 6 hours."
+    assert_select ".signup b.ph-no-capture", "new@example.com"
+    assert_select ".signup a.btn[href='/auth/hackclub'][data-turbo=false]"
+    assert_equal "new@example.com", login_hint("/auth/hackclub")
   end
 
-  test "the start page, for a login that didn't work, says what signing up asks for" do
-    get "/start?plan=supergrok"
-    assert_select "h2", "SuperGrok, nice choice!"
-    assert_includes response.body, "6 hours of building"
-    assert_select ".signup li", /name and birthday/
-    assert_select "a.btn[href=?][data-turbo=false]", "/auth/hackclub?plan=supergrok"
-    get "/start"
-    assert_select "h2", "SuperGrok, nice choice!"
-  end
-
-  test "a made-up plan is ignored" do
+  test "picking a plan in the table skips that step, and picking later works too" do
+    get "/"
+    assert_select "#plans ~ .tablewrap a[href=?]", "/start?plan=claude_max"
+    get "/start?plan=claude_max"
+    assert_select "h2", "Claude Max, nice choice!"
+    post "/start", params: { email: "new@example.com" }
+    assert_redirected_to "/start/rules"
+    reset!
     get "/start?plan=free_money"
-    assert_select "h2", "Hey! I'll be super brief."
-    assert_select "a.btn[href='/auth/hackclub']"
+    assert_select "h2", "Let's get you a month of AI"
+    post "/start", params: { email: "new@example.com" }
+    get "/start/rules"
+    assert_select "h2", "Here's how you get it"
+    assert_includes response.body, "Build something for 4 hours."
+  end
+
+  test "an email that isn't one is asked for again, and no step works without it" do
+    [ "", "me", "a@b c", "#{"a" * 250}@example.com" ].each do |email|
+      post "/start", params: { email: email }
+      assert_response :unprocessable_entity
+      assert_select "[role=alert]", /doesn't look right/
+    end
+    %w[prize rules].each do |step|
+      get "/start/#{step}"
+      assert_redirected_to "/start"
+    end
+  end
+
+  test "an email we know goes straight to logging in" do
+    User.create!(hca_id: "old", email: "Old@example.com")
+    post "/start", params: { email: "old@example.com" }
+    assert_redirected_to "/auth/hackclub"
+    assert_equal "old@example.com", login_hint("/auth/hackclub")
+    post "/start", params: { email: "old@example.com" }, headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
+    assert_select "a.btn[href^='x-safari-']", "Log in with Safari"
   end
 
   test "the AI they picked is still picked after signing up" do
@@ -63,19 +92,35 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "inside Instagram and the like it opens the phone's real browser" do
-    get "/start?plan=claude_pro", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-    assert_select "a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro", "Continue in Safari"
-    assert_select ".signup a[href=?]", "/auth/hackclub?plan=claude_pro", 1, "there's still a way to stay"
-    get "/", headers: { "User-Agent" => "#{IPHONE} Instagram 350.0.0" }
-    assert_select ".start-here a.btn[href=?]", "x-safari-http://www.example.com/auth/hackclub?from=Instagram", "Click here to start!"
-    assert_select ".start-here a[href='/auth/hackclub']", "Stay in Instagram"
-    get "/start", headers: { "User-Agent" => "#{ANDROID} Instagram 350.0.0 Android" }
-    assert_select "a.btn[href=?]", "intent://www.example.com/auth/hackclub?from=Instagram&plan=claude_pro#Intent;scheme=http;end"
-    [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
-      get "/start", headers: { "User-Agent" => browser }
-      assert_select "a.btn[href=?]", "/auth/hackclub?plan=claude_pro", 1, browser
+  test "inside Instagram and the like it opens the phone's real browser, and takes the email along" do
+    { "#{IPHONE} Instagram 350.0.0" => %r{\Ax-safari-(http://www\.example\.com/auth/hackclub\?.+)\z},
+      "#{ANDROID} Instagram 350.0.0 Android" => %r{\Aintent://(www\.example\.com/auth/hackclub\?.+)#Intent;scheme=http;end\z} }.each do |browser, address|
+      reset!
+      post "/start", params: { email: "new@example.com" }, headers: { "User-Agent" => browser }
+      get "/start/rules?plan=claude_pro", headers: { "User-Agent" => browser }
+      assert_select ".signup a[href='/auth/hackclub']", "Stay in Instagram"
+      link = css_select(".signup a.btn").first
+      assert_match(/\AContinue in (Safari|your browser)\z/, link.text)
+      url = link["href"][address, 1]
+      assert_not_includes CGI.unescape(url), "new@example.com"
+      assert_includes url, "from=Instagram&plan=claude_pro"
+      reset! # the other browser doesn't have their session
+      assert_equal "new@example.com", login_hint("/auth/hackclub?#{url.split("?").last}")
     end
+    [ IPHONE, ANDROID, "Mozilla/5.0 (Macintosh) Instagram" ].each do |browser|
+      reset!
+      post "/start", params: { email: "new@example.com" }
+      get "/start/rules", headers: { "User-Agent" => browser }
+      assert_select ".signup a.btn[href='/auth/hackclub']", 1, browser
+    end
+  end
+
+  test "a made-up or old email link just doesn't fill anything in" do
+    token = EmailToken.write("new@example.com")
+    assert_equal "new@example.com", EmailToken.read(token)
+    [ nil, "", "nonsense", token.reverse ].each { |bad| assert_nil EmailToken.read(bad) }
+    travel_to(2.hours.from_now) { assert_nil EmailToken.read(token) }
+    assert_nil login_hint("/auth/hackclub?email_token=nonsense")
   end
 
   test "PostHog hears which app a login came from, and whether they left it" do
@@ -93,7 +138,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     end
     travel_to(Time.utc(2027, 1, 16, 13)) { get "/" }
     assert_includes response.body, "Clanker ended on January 15"
-    assert_select ".home a[href*='/auth/hackclub']", 0
+    assert_select ".home a[href^='/start'], .home form.email", 0
     assert_select ".signup-bar", 0
   end
 
@@ -140,6 +185,17 @@ class HomeTest < ActionDispatch::IntegrationTest
 
   private
 
+  # The email Hack Club Auth is given.
+  def login_hint(path)
+    real = Providers.method(:hack_club)
+    Providers.define_singleton_method(:hack_club) { OauthClient.new(site: "https://auth.hackclub.com", client_id: "id", client_secret: "secret", scope: "email") }
+    get path
+    assert_response :redirect
+    Rack::Utils.parse_query(URI(response.location).query)["login_hint"]
+  ensure
+    Providers.define_singleton_method(:hack_club, real)
+  end
+
   # What a login says about the app it came from.
   def login_event(browser, **params)
     events, capture = [], PostHog.method(:capture)
@@ -177,6 +233,6 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".nudge h2", title
     assert_select ".nudge p", text if text
     assert_select ".nudge a.btn[href='/projects']", 1
-    assert_select ".home a[href*='/auth/hackclub']", 0
+    assert_select ".home a[href^='/start'], .home form.email", 0
   end
 end

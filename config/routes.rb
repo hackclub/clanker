@@ -1,6 +1,9 @@
 Rails.application.routes.draw do
   root "pages#home"
-  get "start", to: "pages#start"
+  get "start", to: "start#show"
+  post "start", to: "start#create"
+  get "start/prize", to: "start#prize"
+  get "start/rules", to: "start#rules"
   get "continue", to: "pages#continue" # the link people send from their phone to their computer
 
   get "auth/hackclub", to: "sessions#new", as: :login

@@ -254,7 +254,15 @@ a.btn.big { color: #fff; }
 /* Home page */
 .home > * { margin: 0 0 16px; }
 .home h2 { margin-top: 36px !important; }
-.start-here > * { margin: 0 0 10px; }
+
+/* Signing up */
+form.email { max-width: 640px; gap: 6px; }
+.email label { font-weight: bold; }
+.email input[type="email"] { flex: 1 1 260px; width: auto; min-width: 0; min-height: 56px; font-size: 22px; }
+.prizes { list-style: none; padding: 0; }
+.prizes li { margin: 0 0 8px; }
+.prizes .btn { display: flex; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 16px; font-size: 19px; }
+.prizes .btn span { flex: none; }
 .lead { font-size: 26px; }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
 .cards li { margin: 0; }

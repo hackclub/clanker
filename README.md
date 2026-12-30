@@ -66,13 +66,14 @@ Production won't boot if any of these or `DATABASE_URL` are missing, and says wh
 
 ## The home page
 
-One button goes straight to Hack Club Auth. They choose an AI when they name their project. Someone who presses a plan in
-the table instead has it chosen already: it stays in the session and the login link. `/start` is for when a login didn't
-work, or someone has to log in first: it says what Hack Club Auth will ask (email, name, birthday, a code). People who are logged in see their next step instead (`app/models/nudge.rb`).
+People sign up in four steps: their email, the AI they want, how it works, and then Hack Club Auth
+(`app/controllers/start_controller.rb`). The email goes along as `login_hint`, so it's filled in there already. Nothing is
+saved until they're in: the email and the pick are only in the session. An email we know skips to the login. Pressing a
+plan in the table skips the second step. People who are logged in see their next step instead (`app/models/nudge.rb`).
 
 Most visitors come from Instagram, whose built-in browser loses logins: Hack Club Auth emails a code that only works in
-the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the button opens the phone's real browser
-(`outside_app_url` in `app/helpers/application_helper.rb`).
+the browser it was asked for in. So in Instagram, Facebook, Threads, Snapchat and TikTok, the last button opens the phone's
+real browser (`signup_link` in `app/helpers/application_helper.rb`), with the email encrypted in the link.
 
 PostHog sees that browser as a new person, so `user_logged_in` has `from_app` (say, "Instagram") and `left_app` (whether
 they switched browsers). Compare its count with how many people pressed the button inside the app.

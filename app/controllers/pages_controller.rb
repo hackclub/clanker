@@ -9,12 +9,6 @@ class PagesController < ApplicationController
     @ships = Project.where.not(shipped_at: nil).count.then { |count| count if count >= MIN_SHIPS }
   end
 
-  def start
-    return redirect_to(projects_path) if current_user
-    session[:plan] = params[:plan] if Plan.keys.include?(params[:plan])
-    @plan = Plan.find(session[:plan])
-  end
-
   def continue
     redirect_to projects_path if current_user
   end

@@ -31,6 +31,8 @@ class HotwireTest < ActionDispatch::IntegrationTest
     assert_select "a[href='/hackatime/connect'][data-turbo=false]"
     ApplicationController.define_method(:current_user) { nil }
     get "/start"
+    assert_select "form[action='/start'][data-turbo=false]"
+    get "/continue"
     assert_select "a[href='/auth/hackclub'][data-turbo=false]"
   end
 

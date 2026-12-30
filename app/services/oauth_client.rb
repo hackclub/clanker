@@ -10,9 +10,9 @@ class OauthClient
     @site, @client_id, @client_secret, @scope = site, client_id, client_secret, scope
   end
 
-  def authorize_url(redirect_uri:, state:)
+  def authorize_url(redirect_uri:, state:, **extra)
     ensure_configured!
-    query = { client_id: @client_id, redirect_uri: redirect_uri, response_type: "code", scope: @scope, state: state }
+    query = { client_id: @client_id, redirect_uri: redirect_uri, response_type: "code", scope: @scope, state: state, **extra.compact }
     "#{@site}/oauth/authorize?#{query.to_query}"
   end
 
