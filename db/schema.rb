@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -75,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
     t.integer "ai_seconds"
     t.boolean "plan_by_tracked_hours", default: false, null: false
     t.string "kind"
+    t.jsonb "work_days", default: {}, null: false
     t.index ["reviewed_by_id"], name: "index_projects_on_reviewed_by_id"
     t.index ["user_id"], name: "index_projects_on_user_id"
   end

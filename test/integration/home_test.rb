@@ -222,7 +222,7 @@ class HomeTest < ActionDispatch::IntegrationTest
 
   test "someone logged in sees their next step instead of the sign-up button" do
     maker = log_in
-    assert_nudge "Step 1 of 5: name your project"
+    assert_nudge "Step 1 of 5: pick something you'll be proud of"
     assert_includes response.body, "Ship by January 15"
     project = maker.projects.create!(name: "Robot", plan: "claude_pro")
     assert_nudge "Step 2 of 5: set up Hackatime"
@@ -244,7 +244,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     cat = maker.projects.create!(name: "Cat site", plan: "claude_pro", hackatime_projects: [ "cat" ], tracked_seconds: 3600, ai_seconds: 0)
     assert_nudge "Keep going on Cat site"
     cat.update!(tracked_seconds: 5 * 3600)
-    assert_nudge "Cat site is ready to ship"
+    assert_nudge "Cat site has its 4 hours"
     robot.update!(shipped_at: nil, review_note: "Add a README.")
     assert_nudge "Robot needs a fix"
     robot.update!(shipped_at: Time.current, fulfilled_at: Time.current, review_note: nil)

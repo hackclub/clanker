@@ -168,6 +168,12 @@ a.btn:visited { color: #000; }
 .project h3 { font-size: 28px; line-height: 1.1; }
 .meter { height: 26px; background: #fff; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); padding: 2px; }
 .meter div { height: 100%; background: var(--title); min-width: 2px; }
+.streak { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); padding: 10px 14px; max-width: 780px; }
+.streak p { margin: 0; flex: 1 1 260px; }
+.week { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; }
+.week li { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; font: 13px var(--ui); }
+.week .mark { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font: bold 16px var(--ui); background: #fff; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); }
+.week .worked .mark { background: var(--title); color: #fff; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .hint { font-size: 17px; color: #333; }
 .kind { display: flex; flex-direction: column; gap: 12px; }

@@ -2,8 +2,8 @@
 <%= form_with model: project, data: { turbo: (false unless project.new_record?) }.compact do |form| %>
   <%= render "errors", records: [ project ] %>
 
-  <%= form.label :name do %>Project name
-    <%= form.text_field :name, required: true, maxlength: 80 %>
+  <%= form.label :name do %><%= project.new_record? ? "What are you making?" : "Project name" %>
+    <%= form.text_field :name, required: true, maxlength: 80, placeholder: ("Bus tracker for my street" if project.new_record?) %>
   <% end %>
 
   <%# A new project only needs a name and a plan. The rest is for when there's something to show. %>
@@ -45,7 +45,7 @@
   <% end %>
 
   <div class="row">
-    <%= form.submit (project.new_record? ? "Create project" : "Save project"), class: "btn" %>
+    <%= form.submit (project.new_record? ? "I'm building this!" : "Save project"), class: "btn" %>
     <%= link_to "Cancel", projects_path, class: "btn" %>
   </div>
 <% end %>

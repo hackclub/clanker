@@ -1,3 +1,5 @@
+<%= render "projects/tip", project: project %>
+<%= render "projects/streak", streak: @streak if @streak %>
 <%= render "projects/hours", project: project %>
 <p class="hint">AI coding time counts for a third, so 6 hours of it is 2 here.</p>
 <%= button_to "Refresh hours", sync_projects_path, class: "btn" %>
@@ -14,4 +16,5 @@
   <%= link_to "Add project details", edit_project_path(project), class: "btn main" %>
   <% if test_ship? %><%= link_to "Test ship (dev only, skips the hours)", ship_project_path(project), class: "btn" %><% end %>
 </div>
+<%= render "projects/looking_for" %>
 <%= render "projects/words" %>

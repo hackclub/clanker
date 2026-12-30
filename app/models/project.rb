@@ -73,6 +73,10 @@ class Project < ApplicationRecord
   def percent = [ (plan_seconds * 100.0 / (hours_needed * 3600)).floor, 100 ].min
   def ready? = hackatime_projects.any? && plan_seconds >= hours_needed * 3600
   def shipped? = shipped_at.present?
+  def sent_back? = !shipped? && !rejected_for_good? && review_note.present?
+  # Made with the "I'm still deciding" button.
+  UNDECIDED = "My first project"
+  def undecided? = name == UNDECIDED
   # After the deadline nothing new can ship, but a project that was sent back can still be fixed and shipped again.
   def too_late? = Clanker.closed? && !shipped? && review_note.blank? && submissions.empty?
 

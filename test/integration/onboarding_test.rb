@@ -13,7 +13,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   test "someone new starts by naming a project, right on the page" do
     get "/projects"
-    assert_step 1, "Name your project"
+    assert_step 1, "Pick something you'll be proud of"
     assert_select ".steps .current form[action='/projects']" do
       assert_select "[name='project[name]']"
       assert_select "[name='project[plan]']"
@@ -23,7 +23,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     post "/projects", params: { project: { name: "Robot", plan: "claude_pro" } }
     follow_redirect!
     assert_step 2, "Set up Hackatime"
-    assert_select "h2", "Let's get you Claude Pro"
+    assert_select "h2", "Let's build Robot"
     assert_select ".steps .current a[href='/hackatime/connect'][data-turbo=false]"
     assert_select ".steps .current .on-phone"
   end
@@ -58,7 +58,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   test "a phone can name a project, then gets a link to send to a computer" do
     @maker.update!(email: "maker+1@example.com")
     get "/projects", headers: PHONE
-    assert_step 1, "Name your project"
+    assert_step 1, "Pick something you'll be proud of"
 
     make_project(name: "Robot & Co")
     stub(Loops, :on?, ->(_) { false }) { get "/projects", headers: PHONE }
@@ -177,7 +177,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   test "someone who linked Hackatime first still gets asked for a project" do
     link_hackatime
     get "/projects"
-    assert_step 1, "Name your project"
+    assert_step 1, "Pick something you'll be proud of"
     assert_select ".steps li.done h3", /Set up Hackatime/
   end
 
@@ -255,7 +255,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   test "a project can be named later" do
     get "/projects"
-    assert_select ".steps .current form button[formnovalidate][name='project[name]'][value='My first project']", "I'll name it later"
+    assert_select ".steps .current form button[formnovalidate][name='project[name]'][value='My first project']", "I'm still deciding"
     # What a browser sends: the empty field, then the button that was pressed.
     post "/projects", params: "project[name]=&project[plan]=claude_pro&project[name]=My+first+project"
     assert_redirected_to "/projects"
@@ -299,6 +299,66 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get "/projects"
     assert_step 5, "Ship it"
     assert_select ".steps .current a[href='/projects/#{project.id}/ship'][data-turbo=false]"
+  end
+
+  test "coding on several days makes a streak" do
+    link_hackatime
+    project = make_project(hackatime_projects: [ "robot" ])
+    travel_to Time.utc(2026, 12, 30, 20) do
+      with_hackatime("robot" => 7200, days: { "2026-12-27" => 1200, "2026-12-28" => 3600, "2026-12-29" => 1199, "2026-12-30" => 2400 }) { get "/projects" }
+      assert_select ".steps .current .streak", /3-day streak!.*Come back tomorrow to make it 4/m
+      assert_select ".streak .week li", 7
+      assert_select ".streak .week li.worked", 3
+      get "/"
+      assert_select ".nudge", /You're on a 3-day streak!/
+
+      # Hackatime being down doesn't lose it, or bother anyone.
+      project.update!(synced_at: 1.hour.ago)
+      with_hackatime("robot" => 7300, days: OauthClient::Error) { get "/projects" }
+      assert_select ".streak", /3-day streak/
+      assert_select "[role=alert]", 0
+    end
+    # In Auckland it's already the 31st then.
+    travel_to(Time.utc(2026, 12, 30, 20)) do
+      project.update!(synced_at: Time.current)
+      cookies[:tz] = "Pacific/Auckland"
+      get "/projects"
+      assert_select ".streak", /3-day streakBuild for 20 minutes today to make it 4/m
+      cookies[:tz] = "Not/AZone"
+      get "/projects"
+      assert_select ".streak", /Today counts/
+    end
+    project.update!(shipped_at: Time.current)
+    get "/projects"
+    assert_select ".streak", 0
+  end
+
+  test "while they build, it's about the project and not only the hours" do
+    link_hackatime
+    project = make_project(name: Project::UNDECIDED, hackatime_projects: [ "robot" ], tracked_seconds: 60, ai_seconds: 0, synced_at: Time.current)
+    get "/projects"
+    assert_select "h2", "Let's build something"
+    assert_select ".steps .current a[href='/projects/#{project.id}/edit']", "give it a name"
+    project.update!(name: "Robot")
+    { 600 => /one small thing working/, 2 * 3600 => /Show someone/, 3 * 3600 => /make it yours/, 4 * 3600 => /Would you show it to your friends/ }.each do |seconds, tip|
+      project.update!(tracked_seconds: seconds, synced_at: Time.current)
+      get "/projects"
+      assert_select ".steps .current", tip
+    end
+  end
+
+  test "a sent back project shows the note wherever it's fixed, with Edit first" do
+    link_hackatime
+    project = make_project(hackatime_projects: [ "robot" ], tracked_seconds: 5 * 3600, ai_seconds: 0, synced_at: Time.current)
+    project.submissions.create!(name: "Robot", plan: "claude_pro", status: "rejected")
+    project.update!(review_note: "Add a README.\nMake <b>the repo</b> public.")
+    get "/projects"
+    assert_equal [ "Edit", "Ship it again" ], css_select(".project .row a").map(&:text)
+    with_hackatime("robot" => 5 * 3600) { get "/projects/#{project.id}/edit" }
+    assert_equal "Add a README.\nMake <b>the repo</b> public.", css_select(".flash .kept").text
+    project.update!(review_note: nil)
+    with_hackatime("robot" => 5 * 3600) { get "/projects/#{project.id}/edit" }
+    assert_select ".flash .kept", 0
   end
 
   test "the guide goes away after shipping, being sent back, or making a second project" do
@@ -350,9 +410,12 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   def make_project(**details) = @maker.projects.create!(name: "Robot", plan: "claude_pro", **details)
   def link_hackatime = @maker.update!(hackatime_token: "token", hackatime_uid: "42")
 
-  def with_hackatime(totals, &block)
+  # days: seconds per day, or an error to raise.
+  def with_hackatime(error = nil, days: {}, **totals, &block)
+    totals = error || totals
     stats = ->(_) { totals.is_a?(Hash) ? { totals: totals, trust_level: "blue" } : raise(totals, "offline") }
-    stub(Providers, :hackatime_stats, stats) { stub(Providers, :hackatime_ai_seconds, ->(*) { 0 }, &block) }
+    per_day = ->(*, **) { days.is_a?(Hash) ? days : raise(days, "offline") }
+    stub(Providers, :hackatime_stats, stats) { stub(Providers, :hackatime_ai_seconds, ->(*) { 0 }) { stub(Providers, :hackatime_days, per_day, &block) } }
   end
 
   # A stand-in for Loops that answers with this code, or can't be reached without one.

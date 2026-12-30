@@ -3,10 +3,14 @@
 Nudge = Data.define(:title, :text, :button, :percent) do
   def todo? = button != "Your projects"
 
-  def self.for(user)
+  # today: the date where they are.
+  def self.for(user, today:)
     projects = user.projects.includes(:submissions).order(created_at: :desc).to_a
     guide = Onboarding.for(user, projects)
-    guide ? for_step(guide) : for_projects(projects)
+    nudge = guide ? for_step(guide) : for_projects(projects)
+    # Only when they have hours to do. What's saved can be old, so this never says a streak is about to end.
+    streak = Streak.new(projects, today: today).length
+    nudge.percent.to_i.between?(1, 99) && streak > 1 ? nudge.with(text: "#{nudge.text} You're on a #{streak}-day streak!") : nudge
   end
 
   def self.for_step(guide)
@@ -17,7 +21,7 @@ Nudge = Data.define(:title, :text, :button, :percent) do
     when :hackatime then new(title, "Set it up so your time on #{project.name} counts.", "Carry on", nil)
     when :code then new(title, "Write some code for #{project.name}, then check that it's being tracked.", "Carry on", nil)
     when :hours then building(project, title)
-    when :ship then new("You did your #{project.hours_needed} hours!", "Ship #{project.name} and we'll pay for your #{project.plan_info.name}.", "Ship it", 100)
+    when :ship then ready(project, "You did your #{project.hours_needed} hours!")
     end
   end
 
@@ -27,7 +31,7 @@ Nudge = Data.define(:title, :text, :button, :percent) do
     if (project = open.find { |candidate| candidate.review_note.present? })
       new("#{project.name} needs a fix", "Your reviewer left a note. Fix it and ship again.", "See the note", nil)
     elsif (project = open.find(&:ready?))
-      new("#{project.name} is ready to ship", "You did your #{project.hours_needed} hours. Ship it and we'll pay for your #{project.plan_info.name}.", "Ship it", 100)
+      ready(project, "#{project.name} has its #{project.hours_needed} hours")
     elsif (project = open.max_by(&:percent))
       building(project, "Keep going on #{project.name}")
     elsif (project = projects.find { |candidate| candidate.shipped? && !candidate.fulfilled? })
@@ -35,6 +39,10 @@ Nudge = Data.define(:title, :text, :button, :percent) do
     else
       new("Your projects", "See how they're doing.", "Your projects", nil)
     end
+  end
+
+  def self.ready(project, title)
+    new(title, "Happy with #{project.name}? Ship it, and once it passes review we'll pay for your #{project.plan_info.name}.", "Ship it", 100)
   end
 
   def self.building(project, title)

@@ -1,4 +1,5 @@
 <% content_for :title, "Clanker: New project" %>
 <h2 style="margin-top: 0 !important">New project</h2>
-<p>Just a name and a plan. You can change both later, and add your repo when you have one.</p>
+<%= render "proud" %>
+<%= render "ideas" %>
 <%= render "form", project: @project, names: @hackatime_names %>

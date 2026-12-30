@@ -185,11 +185,12 @@ class ProjectsTest < ActionDispatch::IntegrationTest
     @maker.update!(hackatime_token: "token", hackatime_uid: "42")
     project = @maker.projects.create!(name: "Robot", plan: "claude_pro", hackatime_projects: [ "robot" ])
     events, capture = [], PostHog.method(:capture)
-    real = %i[hackatime_stats hackatime_ai_seconds].index_with { |name| Providers.method(name) }
+    real = %i[hackatime_stats hackatime_ai_seconds hackatime_days].index_with { |name| Providers.method(name) }
     seconds = 0
     PostHog.define_singleton_method(:capture) { |**event| events << event[:event] }
     Providers.define_singleton_method(:hackatime_stats) { |_| { totals: { "robot" => seconds }, trust_level: "blue" } }
     Providers.define_singleton_method(:hackatime_ai_seconds) { |*| 0 }
+    Providers.define_singleton_method(:hackatime_days) { |*, **| {} }
     { 60 => [], 20 * 60 => %w[coding_started], 3600 => [], 4 * 3600 => %w[hours_reached], 5 * 3600 => [] }.each do |tracked, heard|
       seconds = tracked
       events.clear

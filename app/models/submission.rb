@@ -26,7 +26,8 @@ class Submission < ApplicationRecord
     "Allowed kind of project: not Scratch or block coding, a notebook, or competitive programming answers",
     "Demo loads within 30 seconds, and isn't on Streamlit or Render",
     "Art, 3D models and sound are at most 30% of the approved hours",
-    "Hardware only: parts list, schematic and PCB files or wiring diagram, editable CAD files (not only STL), firmware"
+    "Hardware only: parts list, schematic and PCB files or wiring diagram, editable CAD files (not only STL), firmware",
+    "Made with care: it does what the maker says, and isn't generic AI output"
   ].freeze
 
   # What the guidelines want written down besides the hours.

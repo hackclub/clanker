@@ -1,0 +1,8 @@
+<%# What the reviewer wants fixed, on every page where they'd fix it. %>
+<% if project.sent_back? %>
+  <div class="flash">
+    <b>Your reviewer said:</b>
+    <div class="kept"><%= project.review_note %></div>
+    <p style="margin: 10px 0 0">Fixed it all? Ship it again.</p>
+  </div>
+<% end %>

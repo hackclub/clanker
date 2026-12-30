@@ -12,6 +12,8 @@ class ProjectsController < ApplicationController
     @projects = current_user.projects.includes(submissions: { recording_attachment: :blob }).with_attached_screenshot.order(created_at: :desc)
     refresh_identity if params[:refresh] == "identity" # back from Hack Club Auth's age check
     sync_projects(@projects) if @projects.any? { |project| stale?(project) }
+    building = @projects.select { |project| !project.shipped? && !project.rejected_for_good? && project.hackatime_projects.any? }
+    @streak = Streak.new(@projects, today: their_today) if building.any? && !Clanker.closed?
     @pickable = pickable_hackatime_projects
     @onboarding = Onboarding.for(current_user, @projects)
     # On a phone there's nothing left to do once a step needs a computer, unless Hackatime already has something to pick.
@@ -24,7 +26,7 @@ class ProjectsController < ApplicationController
 
   def create
     @project = current_user.projects.new(project_params)
-    @project.apply_totals(@totals, ai: fetch_ai(@project))
+    apply_hackatime(@project, @totals)
     if @project.save
       session.delete(:plan)
       capture_progress(@project, seconds: 0, ready: false)
@@ -47,7 +49,7 @@ class ProjectsController < ApplicationController
   def update
     first_pick, before = @project.hackatime_projects.empty?, progress(@project)
     @project.assign_attributes(project_params)
-    @project.apply_totals(@totals, ai: fetch_ai(@project))
+    apply_hackatime(@project, @totals)
     first_pick &&= @project.hackatime_projects.any?
     if @project.save
       capture_progress(@project, **before)
@@ -243,6 +245,22 @@ class ProjectsController < ApplicationController
     nil
   end
 
+  def apply_hackatime(project, totals)
+    project.apply_totals(totals, ai: fetch_ai(project))
+    days = fetch_days(project)
+    project.work_days = days if days
+  end
+
+  # Seconds worked per day, or nil if Hackatime can't say. Only for the streak, so nobody is bothered about it.
+  def fetch_days(project)
+    return {} if project.hackatime_projects.empty?
+    return nil if @hackatime_failed || !current_user.hackatime_connected?
+    Providers.hackatime_days(current_user, project.hackatime_projects, zone: their_zone)
+  rescue OauthClient::Error => error
+    Rails.logger.warn("Hackatime days failed: #{error.message}")
+    nil
+  end
+
   # Seconds of AI coding in a project, or nil if Hackatime can't say.
   def fetch_ai(project)
     return nil if @hackatime_failed || !current_user.hackatime_connected?
@@ -256,7 +274,7 @@ class ProjectsController < ApplicationController
     totals = fetch_stats or return false
     projects.reject(&:shipped?).each do |project|
       before = progress(project)
-      project.apply_totals(totals, ai: fetch_ai(project))
+      apply_hackatime(project, totals)
       capture_progress(project, **before) if project.changed? && project.save
     end
     true

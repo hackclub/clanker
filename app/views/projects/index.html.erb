@@ -18,14 +18,14 @@
   </div>
 <% end %>
 
+<%= render "streak", streak: @streak if @streak %>
 <% @projects.each do |project| %>
   <div class="project">
     <h3><%= project.name %></h3>
     <% if project.rejected_for_good? %>
       <p class="flash"><b>Rejected:</b> <%= project.review_note %> This project can't be changed or shipped again.</p>
-    <% elsif !project.shipped? && project.review_note.present? %>
-      <p class="flash"><b>Sent back by a reviewer:</b> <%= project.review_note %> Fix it, then ship again.</p>
     <% end %>
+    <%= render "note", project: project %>
     <% latest = project.submissions.max_by(&:created_at) %>
     <% if latest && !latest.pending? && latest.recording.attached? %>
       <details><summary>Watch your reviewer's screen recording</summary><%= recording_video latest %></details>
@@ -63,16 +63,19 @@
       <% if current_user.hackatime_connected? %><%= render "pick", project: project %><% end %>
       <p><%= link_to "Edit", edit_project_path(project), class: "btn" %></p>
     <% else %>
+      <%= render "tip", project: project unless project.sent_back? || project.too_late? %>
       <%= render "hours", project: project %>
       <div class="row">
+        <%# First when there's something to fix, so nobody ships the same thing again. %>
+        <% if project.sent_back? %><%= link_to "Edit", edit_project_path(project), class: "btn" %><% end %>
         <% if project.ready? && !project.too_late? %>
           <%# Can lead to Hack Club Auth, and Turbo can't follow a redirect to another site. %>
-          <%= link_to "Ship it!", ship_project_path(project), class: "btn", data: { turbo: false }, style: "font-weight: bold" %>
+          <%= link_to (project.sent_back? ? "Ship it again" : "Ship it!"), ship_project_path(project), class: "btn", data: { turbo: false }, style: "font-weight: bold" %>
         <% end %>
         <% if !project.ready? && test_ship? %>
           <%= link_to "Test ship (dev only, skips the hours)", ship_project_path(project), class: "btn" %>
         <% end %>
-        <%= link_to "Edit", edit_project_path(project), class: "btn" %>
+        <% unless project.sent_back? %><%= link_to "Edit", edit_project_path(project), class: "btn" %><% end %>
       </div>
     <% end %>
   </div>

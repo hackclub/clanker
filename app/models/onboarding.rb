@@ -33,7 +33,7 @@ class Onboarding
 
   def title(step)
     case step
-    when :name then "Name your project"
+    when :name then "Pick something you'll be proud of"
     when :hackatime then "Set up Hackatime"
     when :code then "Start coding"
     when :hours then "Build for #{project&.hours_needed || Plan.all.first.hours} hours"

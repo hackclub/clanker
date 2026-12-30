@@ -1,6 +1,8 @@
 <%# The first project, one step at a time. Only the current step is open, so there's only ever one thing to do. %>
 <% project = guide.project %>
-<h2 style="margin-top: 0 !important">Let's get you <%= (project&.plan_info || picked_plan)&.name || "a month of AI" %></h2>
+<h2 style="margin-top: 0 !important">
+  <% if project %>Let's build <%= project.undecided? ? "something" : project.name %><% else %>Let's get you <%= picked_plan&.name || "a month of AI" %><% end %>
+</h2>
 <p>Step <b><%= guide.number %></b> of <b><%= Onboarding::STEPS.size %></b>. Stuck? Ask in <%= slack_channel %>.</p>
 
 <ol class="steps">

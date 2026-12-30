@@ -156,7 +156,7 @@ class ReviewTest < ActionDispatch::IntegrationTest
     as @maker
     get "/projects/new"
     assert_response :success
-    assert_includes response.body, "Create project"
+    assert_select "input[type=submit][value=?]", "I'm building this!"
     get "/projects/#{@project.id}"
     assert_redirected_to "/projects/#{@project.id}/edit"
   end
@@ -379,7 +379,7 @@ class ReviewTest < ActionDispatch::IntegrationTest
       assert_not fresh.reload.shipped?
       get "/projects"
       assert_includes response.body, "Shipping closed on January 15"
-      assert_select "a", text: "Ship it!", count: 1
+      assert_select "a", text: "Ship it again", count: 1
     end
   end
 

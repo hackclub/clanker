@@ -36,6 +36,10 @@ class ApplicationController < ActionController::Base
     Rails.logger.warn("PostHog capture failed: #{error.message}")
   end
 
+  # Where they are, going by their browser (application.js), so a day ends when theirs does.
+  def their_zone = ActiveSupport::TimeZone[cookies[:tz].to_s] || Time.zone
+  def their_today = Time.current.in_time_zone(their_zone).to_date
+
   # Who PostHog thinks this is before they log in, so both sides count the same person. Logging in joins it to
   # their account. The cookie has an account's id instead when someone was logged in here before: not theirs to use.
   def visitor_id

@@ -1,0 +1,13 @@
+<%# What to think about now, going by how far along they are. About the project, not the hours. %>
+<% if project.ready? %>
+  <p><b>You hit <%= project.hours %> hours! Would you show it to your friends?</b> Try it: send it to one of them, and fix whatever confuses them.</p>
+  <p>Happy with it? Ship it. Not yet? Keep building, you have until <%= Clanker::DEADLINE.strftime("%B %-d") %>.</p>
+<% elsif project.undecided? %>
+  <p><b>Know what you're making yet?</b> Pick the idea you'd be most excited to show someone, then <%= link_to "give it a name", edit_project_path(project) %>.</p>
+<% elsif project.percent < 25 %>
+  <p><b>Get one small thing working first.</b> It can be ugly. Once something moves on the screen, the rest is more fun.</p>
+<% elsif project.percent < 65 %>
+  <p><b>Show someone what you've got.</b> Send it to a friend or post it in <%= slack_channel %>, even if it's half done. Watch what they try first.</p>
+<% else %>
+  <p><b>Now make it yours.</b> What's one thing you'd add that nobody else would think of?</p>
+<% end %>

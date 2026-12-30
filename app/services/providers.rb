@@ -61,6 +61,22 @@ module Providers
       .fetch("total_seconds") { raise OauthClient::Error, "No total in Hackatime's answer" }.to_i
   end
 
+  # Seconds worked per day on these Hackatime projects, in the given time zone: { "2026-12-30" => 5400 }.
+  def self.hackatime_days(user, names, zone:)
+    names.each_with_object(Hash.new(0)) do |name, days|
+      query = { project: name, start_date: Clanker::START_DATE.iso8601 }.to_query
+      spans = hackatime.get("/api/v1/users/my/heartbeats/spans?#{query}", user.hackatime_token)["spans"] || []
+      spans.each do |span|
+        from, to = span.values_at("start_time", "end_time").map { |time| zone.at(time) }
+        while from < to # split at midnight
+          stop = [ from.tomorrow.beginning_of_day, to ].min
+          days[from.to_date.iso8601] += (stop - from).round
+          from = stop
+        end
+      end
+    end
+  end
+
   # The first and last day someone worked on a Hackatime project, as [ "2026-12-14", "2026-12-20" ], or nil.
   def self.hackatime_work_dates(user, name, until_time:)
     query = { project: name, start_date: Clanker::START_DATE.iso8601, end_date: until_time.utc.iso8601 }.to_query

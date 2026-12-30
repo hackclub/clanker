@@ -2,6 +2,7 @@
 <p class="small"><%= link_to "<< Back to your projects", projects_path %></p>
 <h2 style="margin-top: 0 !important">Ship <%= @project.name %></h2>
 <% unless @project.ready? %><p class="flash"><b>Test ship:</b> this project doesn't have its hours yet. This only works in development.</p><% end %>
+<%= render "note", project: @project %>
 <p>Hours: <b><%= @project.hours %></b> of <b><%= @project.hours_needed %></b>. Last step.</p>
 
 <%= form_with url: ship_project_path(@project), method: :post, multipart: true, data: { turbo: false } do |form| %>
@@ -11,7 +12,7 @@
 
   <p><b>The project</b></p>
   <%= fields_for :project, @project do |project_form| %>
-    <%= project_form.label :description do %>What is it?
+    <%= project_form.label :description do %>What is it, and what's the best part?
       <%= project_form.text_area :description, rows: 3, required: true %>
     <% end %>
     <%= project_form.label :repo_url do %>Repo link (public, open source, with a README)

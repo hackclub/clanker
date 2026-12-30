@@ -1,0 +1,9 @@
+<%# streak: a Streak. The boxes are the last seven days. %>
+<div class="streak">
+  <ol class="week">
+    <% streak.week.each do |day| %>
+      <li class="<%= "worked" if day.worked %>"><span aria-hidden="true"><%= day.date.strftime("%a").first(2) %></span><span class="mark" aria-hidden="true"><%= "✓" if day.worked %></span><span class="sr"><%= day.date.strftime("%A") %>: <%= day.worked ? "built" : "didn't build" %></span></li>
+    <% end %>
+  </ol>
+  <p><b><%= streak.title %></b><br><%= streak.text %><% if streak.length.positive? && !streak.ends_today? %> <span class="small">You can miss one day.</span><% end %></p>
+</div>

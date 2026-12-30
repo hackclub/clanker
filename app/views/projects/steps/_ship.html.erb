@@ -1,4 +1,5 @@
-<p><b>You hit <%= project.hours %> hours!</b> Add your repo, a link and a screenshot, then send it in for review.</p>
+<%= render "projects/tip", project: project %>
+<%= render "projects/streak", streak: @streak if @streak %>
 <% unless current_user.verified? && current_user.address? %>
   <p><b>You'll also need:</b></p>
   <ul class="ready"><%= render "projects/account_items" %></ul>
@@ -8,5 +9,6 @@
   <%= link_to "Ship it!", ship_project_path(project), class: "btn main", data: { turbo: false } %>
   <%= link_to "Edit", edit_project_path(project), class: "btn" %>
 </div>
-<p class="hint">Want to keep building? You have until <%= Clanker::DEADLINE.strftime("%B %-d") %>. You can't make changes after you ship.</p>
+<p class="hint">You'll add your repo, a link and a screenshot next. You can't make changes after you ship.</p>
+<%= render "projects/looking_for" %>
 <%= render "projects/words" %>

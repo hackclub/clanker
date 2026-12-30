@@ -1,3 +1,4 @@
 <% content_for :title, "Clanker: Edit project" %>
 <h2 style="margin-top: 0 !important">Edit <%= @project.name %></h2>
+<%= render "note", project: @project %>
 <%= render "form", project: @project, names: @hackatime_names %>
