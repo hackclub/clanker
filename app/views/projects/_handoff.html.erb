@@ -1,4 +1,4 @@
-<%# What a phone shows once the next step needs a computer: get the link over there, and do the age check meanwhile. %>
+<%# What a phone shows once the next step needs a computer: get the link over there, and do the age check and address meanwhile. %>
 <% project = guide.project %>
 <% message = "Finish setting up #{project.name} on your computer:" %>
 <h2 style="margin-top: 0 !important">Nice, your project's saved!</h2>
@@ -22,20 +22,7 @@
   </div>
 <% end %>
 
-<% case current_user.verification_status %>
-<% when "verified", "ineligible" %>
-<% when "pending" %>
-  <div class="project">
-    <h3>Age check in review</h3>
-    <p>This usually takes about a day. You'll get an email when it's done, and you can keep going until then.</p>
-  </div>
-<% else %>
-  <div class="project">
-    <h3>Get your age check done</h3>
-    <p>Hack Club programs are for teens, so you'll need a school or government ID. It can take a day to come back, so it's worth doing now.</p>
-    <p><a class="btn" href="<%= Providers.hack_club_verify_url(projects_url(refresh: "identity")) %>"><b>Start the age check</b></a></p>
-  </div>
-<% end %>
+<%= render "projects/account_cards" %>
 
 <h3 class="next">Next, on your computer</h3>
 <ol>

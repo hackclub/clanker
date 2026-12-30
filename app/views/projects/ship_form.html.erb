@@ -5,6 +5,8 @@
 <p>Hours: <b><%= @project.hours %></b> of <b><%= @project.hours_needed %></b>. Last step.</p>
 
 <%= form_with url: ship_project_path(@project), method: :post, multipart: true, data: { turbo: false } do |form| %>
+  <%# Enter presses a form's first button. This one only saves, so nobody ships or leaves by accident. %>
+  <%= tag.button "Save", name: "then", value: "stay", formnovalidate: true, class: "sr", tabindex: -1, "aria-hidden": true %>
   <%= render "errors", records: [ @project ] %>
 
   <p><b>The project</b></p>
@@ -46,27 +48,29 @@
   <% when "ineligible" %>
     <p class="flash">Hack Club couldn't verify you as eligible (programs are for people 18 and under), so this project can't be shipped. If that's a mistake, ask in the Hack Club Slack.</p>
   <% else %>
-    <p><a class="btn" href="<%= Providers.hack_club_verify_url(ship_project_url(@project)) %>"><b>Verify your age with Hack Club</b></a></p>
-    <p class="hint">Takes a couple of minutes with a school or government ID. You'll come right back here.</p>
+    <p><%= tag.button "Verify your age with Hack Club", name: "then", value: "verify", formnovalidate: true, class: "btn main" %></p>
+    <p class="hint">Takes a couple of minutes with a school or government ID. We'll save this page, and you'll come right back to it.</p>
   <% end %>
   <% unless current_user.address? %>
-    <p><a class="btn" href="<%= Providers.hack_club_address_url(ship_project_url(@project)) %>"><b>Add your mailing address</b></a></p>
-    <p class="hint">You'll come right back here.</p>
+    <p><%= tag.button "Add your mailing address", name: "then", value: "address", formnovalidate: true, class: "btn main" %></p>
+    <p class="hint">We'll save this page, and you'll come right back to it.</p>
   <% end %>
   <% other_problems = Array(@identity_problems).grep_v(/verified your age|mailing address/) %>
   <% if other_problems.any? %>
     <ul class="errors" role="alert">
       <% other_problems.each do |problem| %><li><%= problem %></li><% end %>
     </ul>
-    <p>Fix that on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then <%= link_to "reload this page", ship_project_path(@project), data: { turbo: false } %>.</p>
+    <p>Fix that on <a href="https://auth.hackclub.com" target="_blank" rel="noopener">Hack Club Auth</a>, then come back and check again.</p>
+    <p><%= tag.button "Save and check again", name: "then", value: "stay", formnovalidate: true, class: "btn" %></p>
   <% elsif @identity_problems.blank? %>
-    <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com">Hack Club Auth</a>, then reload this page.</p>
+    <p class="hint">Something wrong? Change it on <a href="https://auth.hackclub.com" target="_blank" rel="noopener">Hack Club Auth</a>, then reload this page.</p>
   <% end %>
 
   <p class="hint">Your plan goes to <b class="ph-no-capture"><%= current_user.email.presence || "the address on your Hack Club account" %></b>. Once you ship, the project can't be edited.</p>
 
+  <% if @identity_problems.present? %><p>You can ship once everything under "You" is done.</p><% end %>
   <div class="row">
     <%= form.submit "Ship it!", class: "btn", style: "font-weight: bold", disabled: @identity_problems.present? %>
-    <%= link_to "Not yet", projects_path, class: "btn" %>
+    <%= tag.button "Save for later", name: "then", value: "later", formnovalidate: true, class: "btn" %>
   </div>
 <% end %>

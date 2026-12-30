@@ -1,4 +1,5 @@
-<%= form_with model: project do |form| %>
+<%# Not through Turbo when it has a screenshot: it reloads the page over our "too big" answer (request_size_limit.rb). %>
+<%= form_with model: project, data: { turbo: (false unless project.new_record?) }.compact do |form| %>
   <%= render "errors", records: [ project ] %>
 
   <%= form.label :name do %>Project name

@@ -62,6 +62,8 @@
   </div>
 <% end %>
 
+<% if @projects.any? { |project| !project.shipped? && !project.rejected_for_good? && !project.too_late? } %><%= render "account_cards" %><% end %>
+
 <div class="row">
   <% unless Clanker.closed? %><%= link_to "New project", new_project_path, class: "btn" %><% end %>
   <% if @projects.any? && current_user.hackatime_connected? %>
