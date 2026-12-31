@@ -36,10 +36,10 @@ module Providers
 
   def self.credentials = Rails.application.credentials
 
-  # Time per Hackatime project since the program started:
+  # Time per Hackatime project since the program started, up to until_time if given:
   # { totals: { "project name" => seconds }, trust_level: "blue" | "yellow" | "red" | "green" }
-  def self.hackatime_stats(user)
-    query = { features: "projects", start_date: Clanker::START_DATE.iso8601 }.to_query
+  def self.hackatime_stats(user, until_time: nil)
+    query = { features: "projects", start_date: Clanker::START_DATE.iso8601, end_date: until_time&.utc&.iso8601 }.compact.to_query
     data = hackatime.get("/api/v1/users/my/stats?#{query}", user.hackatime_token)
     projects = data.dig("data", "projects") || []
     {

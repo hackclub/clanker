@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_235000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -156,6 +156,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
     t.datetime "claude_reviewed_at"
     t.datetime "fraud_checked_at"
     t.bigint "fraud_checked_by_id"
+    t.jsonb "project_seconds", default: {}, null: false
     t.index ["claimed_by_id"], name: "index_submissions_on_claimed_by_id"
     t.index ["escalated_by_id"], name: "index_submissions_on_escalated_by_id"
     t.index ["fraud_checked_by_id"], name: "index_submissions_on_fraud_checked_by_id"

@@ -59,8 +59,14 @@
         <% else %>
           <b>AI coding time unknown:</b> <%= @maker.hackatime_connected? ? "Hackatime couldn't say. Reload to try again." : "their Hackatime isn't linked." %><br>
         <% end %>
-        Hackatime: <%= safe_join(@submission.hackatime_projects.map { |name| safe_join([ tag.code(name), *(" (#{@submission.work_dates[name].uniq.join(" to ")})" if @submission.work_dates[name]) ]) }, ", ") %>
+        Hackatime projects:
       </p>
+      <ul>
+        <% @submission.hackatime_projects.each do |name| %>
+          <% hours, dates = @submission.project_hours(name), @submission.work_dates[name] %>
+          <li><%= tag.code(name) %><% if hours %>: <b><%= hours %></b> hours<% end %><% if dates %> (<%= dates.uniq.join(" to ") %>)<% end %></li>
+        <% end %>
+      </ul>
 
       <% { "project" => @project, "user" => @maker }.each do |kind, record| %>
         <h3><label for="note_<%= kind %>">Notes on this <%= kind == "user" ? "person" : "project" %></label></h3>

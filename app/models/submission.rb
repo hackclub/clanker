@@ -77,6 +77,8 @@ class Submission < ApplicationRecord
   # The most that can normally be approved: AI coding counts for a third.
   def counted_hours = exact_hours(Clanker.counted_seconds(tracked_seconds, [ ai_seconds.to_i, tracked_seconds ].min))
   def ai_hours = exact_hours([ ai_seconds.to_i, tracked_seconds ].min)
+  # How much of the tracked time came from one of its Hackatime projects. nil if Hackatime hasn't told us.
+  def project_hours(name) = hackatime_projects.one? ? tracked_hours : project_seconds[name]&.then { |seconds| exact_hours(seconds) }
   # The least a reviewer can approve. Projects shipped before the AI rule get their plan even if the
   # hours we may report for them are now lower than it needs.
   def minimum_hours = project.plan_by_tracked_hours? ? [ hours_needed, counted_hours ].min : hours_needed
@@ -138,13 +140,18 @@ class Submission < ApplicationRecord
 
   # --- Evidence from other services, kept so the justification doesn't change later ---
 
-  # AI time and the days they worked. False if Hackatime couldn't tell us everything.
+  # AI time, the days they worked and the time per Hackatime project. False if Hackatime couldn't tell us everything.
   def measure_hackatime!
-    return true if ai_seconds && work_dates.present?
+    split = project_seconds.present? || !hackatime_projects.many?
+    return true if ai_seconds && work_dates.present? && split
     return false unless user.hackatime_connected?
     update!(ai_seconds: Providers.hackatime_ai_seconds(user, hackatime_projects, until_time: created_at)) if ai_seconds.nil?
     if work_dates.blank?
       update!(work_dates: hackatime_projects.index_with { |name| Providers.hackatime_work_dates(user, name, until_time: created_at) }.compact)
+    end
+    unless split
+      totals = Providers.hackatime_stats(user, until_time: created_at)[:totals]
+      update!(project_seconds: hackatime_projects.index_with { |name| totals.fetch(name, 0) })
     end
     ai_seconds.present?
   rescue OauthClient::Error => error

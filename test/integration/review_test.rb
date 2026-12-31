@@ -428,11 +428,12 @@ class ReviewTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Specific technical features: Line following"
   end
 
-  test "asks Hackatime for AI time and work dates, once" do
+  test "asks Hackatime for AI time, work dates and hours per project, once" do
     asked = []
     client = Object.new
     client.define_singleton_method(:get) do |path, _token|
       asked << path
+      next { "data" => { "projects" => [ { "name" => "my robot", "total_seconds" => 9000 }, { "name" => "other", "total_seconds" => 50 } ] } } if path.include?("features=projects")
       path.include?("spans") ? { "spans" => [ { "start_time" => 1_797_422_400.5, "end_time" => 1_797_430_000.0 }, { "start_time" => 1_797_600_000, "end_time" => 1_797_681_600 } ] } : { "total_seconds" => 900 }
     end
     real = Providers.method(:hackatime)
@@ -441,9 +442,12 @@ class ReviewTest < ActionDispatch::IntegrationTest
     @submission.update!(ai_seconds: nil, hackatime_projects: [ "my robot", "api" ], created_at: Time.utc(2026, 12, 20, 6))
     as @reviewer
     2.times { get path; assert_response :success }
-    assert_equal 3, asked.size
+    assert_equal 4, asked.size
     assert_equal "/api/v1/users/my/stats?total_seconds=true&filter_by_project=my%20robot,api&filter_by_category=ai%20coding&start_date=2026-12-14&end_date=2026-12-19T18%3A00%3A00-12%3A00", asked.first
-    assert_includes asked.last, "/users/my/heartbeats/spans?end_date=2026-12-20T06%3A00%3A00Z&project=api"
+    assert_includes asked[2], "/users/my/heartbeats/spans?end_date=2026-12-20T06%3A00%3A00Z&project=api"
+    assert_equal "/api/v1/users/my/stats?end_date=2026-12-20T06%3A00%3A00Z&features=projects&start_date=2026-12-14", asked.last
+    assert_select ".review-side li", text: "my robot: 2.5 hours (2026-12-16 to 2026-12-19)"
+    assert_select ".review-side li", text: "api: 0.0 hours (2026-12-16 to 2026-12-19)"
     assert_equal 900, @submission.reload.ai_seconds
     assert_equal [ "2026-12-16", "2026-12-19" ], @submission.work_dates["api"]
     assert_includes @submission.full_justification, "my robot 12/16/2026-12/19/2026, api 12/16/2026-12/19/2026"
