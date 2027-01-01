@@ -1,0 +1,284 @@
+{
+ "fps": 12,
+ "size": 500,
+ "end": 5,
+ "background": "#ffffff",
+ "frame": [
+  28,
+  136,
+  200,
+  120
+ ],
+ "haze": false,
+ "objects": [],
+ "actors": [
+  {
+   "name": "Orpheus",
+   "role": "orpheus",
+   "colour": null,
+   "decor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "beanie_rest.svg",
+     "s": 0.43,
+     "x": 80,
+     "y": 250
+    },
+    {
+     "t": 0.33,
+     "pose": "beanie_gasp.svg"
+    },
+    {
+     "t": 0.5,
+     "pose": "beanie_rest.svg"
+    },
+    {
+     "t": 0.75,
+     "pose": "beanie_gasp.svg"
+    },
+    {
+     "t": 0.92,
+     "pose": "beanie_rest.svg"
+    },
+    {
+     "t": 1.17,
+     "pose": "beanie_gasp.svg"
+    },
+    {
+     "t": 1.4,
+     "pose": "beanie_rest.svg"
+    },
+    {
+     "t": 1.75,
+     "pose": "beanie_gasp.svg"
+    },
+    {
+     "t": 2.5,
+     "rot": -7
+    },
+    {
+     "t": 2.92,
+     "pose": "beanie_laugh.svg"
+    },
+    {
+     "t": 3.17,
+     "jump": 6,
+     "rot": -3
+    },
+    {
+     "t": 3.42,
+     "jump": 6,
+     "rot": 0
+    },
+    {
+     "t": 4,
+     "pose": "beanie_glad.svg"
+    },
+    {
+     "t": 4.67,
+     "pose": "beanie_rest.svg"
+    }
+   ]
+  },
+  {
+   "name": "flame",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "flame_0.svg",
+     "x": 174,
+     "y": 308,
+     "s": 0.36,
+     "hide": true
+    },
+    {
+     "t": 1.75,
+     "hide": false
+    },
+    {
+     "t": 1.92,
+     "pose": "flame_0.svg",
+     "y": 308,
+     "ease": "cut"
+    },
+    {
+     "t": 2.003,
+     "pose": "flame_1.svg",
+     "y": 304.9,
+     "ease": "cut"
+    },
+    {
+     "t": 2.087,
+     "pose": "flame_0.svg",
+     "y": 296.3,
+     "ease": "cut"
+    },
+    {
+     "t": 2.17,
+     "pose": "flame_1.svg",
+     "y": 283.3,
+     "ease": "cut"
+    },
+    {
+     "t": 2.253,
+     "pose": "flame_0.svg",
+     "y": 267.0,
+     "ease": "cut"
+    },
+    {
+     "t": 2.337,
+     "pose": "flame_1.svg",
+     "y": 248.6,
+     "ease": "cut"
+    },
+    {
+     "t": 2.42,
+     "pose": "flame_0.svg",
+     "y": 229.0,
+     "ease": "cut"
+    },
+    {
+     "t": 2.503,
+     "pose": "flame_1.svg",
+     "y": 209.4,
+     "ease": "cut"
+    },
+    {
+     "t": 2.587,
+     "pose": "flame_0.svg",
+     "y": 191.0,
+     "ease": "cut"
+    },
+    {
+     "t": 2.67,
+     "pose": "flame_1.svg",
+     "y": 174.7,
+     "ease": "cut"
+    },
+    {
+     "t": 2.753,
+     "pose": "flame_0.svg",
+     "y": 161.7,
+     "ease": "cut"
+    },
+    {
+     "t": 2.837,
+     "pose": "flame_1.svg",
+     "y": 153.1,
+     "ease": "cut"
+    },
+    {
+     "t": 2.92,
+     "pose": "flame_0.svg",
+     "y": 150,
+     "ease": "cut"
+    },
+    {
+     "t": 3,
+     "hide": true
+    }
+   ]
+  },
+  {
+   "name": "rocket",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "rocket.svg",
+     "x": 174,
+     "y": 242,
+     "s": 0.36
+    },
+    {
+     "t": 1.5,
+     "sy": 1
+    },
+    {
+     "t": 1.75,
+     "sy": 0.9
+    },
+    {
+     "t": 1.92,
+     "sy": 1
+    },
+    {
+     "t": 2.92,
+     "y": 84
+    },
+    {
+     "t": 3.9,
+     "hide": true
+    },
+    {
+     "t": 4,
+     "y": 242,
+     "s": 0,
+     "hide": false,
+     "ease": "cut"
+    },
+    {
+     "t": 4.25,
+     "s": 0.4
+    },
+    {
+     "t": 4.4,
+     "s": 0.36
+    }
+   ]
+  },
+  {
+   "name": "puffs",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "puffs.svg",
+     "x": 174,
+     "y": 246,
+     "s": 0.2,
+     "hide": true
+    },
+    {
+     "t": 1.75,
+     "hide": false
+    },
+    {
+     "t": 2.1,
+     "s": 0.38
+    },
+    {
+     "t": 2.6,
+     "s": 0.44
+    },
+    {
+     "t": 2.7,
+     "hide": true
+    }
+   ]
+  },
+  {
+   "name": "ground",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "ground.svg",
+     "x": 128,
+     "y": 256,
+     "s": 1
+    }
+   ]
+  }
+ ]
+}

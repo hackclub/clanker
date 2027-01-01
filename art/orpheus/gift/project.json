@@ -1,0 +1,273 @@
+{
+ "fps": 12,
+ "size": 500,
+ "end": 5,
+ "background": "#ffffff",
+ "frame": [
+  28,
+  136,
+  200,
+  120
+ ],
+ "haze": false,
+ "objects": [],
+ "actors": [
+  {
+   "name": "Orpheus",
+   "role": "orpheus",
+   "colour": null,
+   "decor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "party_rest.svg",
+     "s": 0.43,
+     "x": 80,
+     "y": 250
+    },
+    {
+     "t": 0.98,
+     "pose": "party_gasp.svg"
+    },
+    {
+     "t": 2.08,
+     "pose": "party_glad.svg"
+    },
+    {
+     "t": 2.83,
+     "pose": "party_laugh.svg"
+    },
+    {
+     "t": 3.08,
+     "jump": 6
+    },
+    {
+     "t": 3.33,
+     "jump": 6
+    },
+    {
+     "t": 3.67,
+     "pose": "party_glad.svg"
+    },
+    {
+     "t": 4.5,
+     "pose": "party_rest.svg"
+    }
+   ]
+  },
+  {
+   "name": "spark",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "spark.svg",
+     "x": 170,
+     "y": 244,
+     "s": 0.14,
+     "hide": true
+    },
+    {
+     "t": 1.67,
+     "hide": false
+    },
+    {
+     "t": 1.95,
+     "y": 219,
+     "s": 0.28
+    },
+    {
+     "t": 2.4,
+     "x": 170
+    },
+    {
+     "t": 2.7,
+     "x": 173
+    },
+    {
+     "t": 3.1,
+     "x": 167
+    },
+    {
+     "t": 3.5,
+     "x": 173
+    },
+    {
+     "t": 3.8,
+     "x": 170
+    },
+    {
+     "t": 4.1,
+     "y": 244,
+     "s": 0.14
+    },
+    {
+     "t": 4.15,
+     "hide": true
+    }
+   ]
+  },
+  {
+   "name": "gift",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "gift.svg",
+     "x": 170,
+     "y": 244,
+     "s": 0.34
+    },
+    {
+     "t": 0.9,
+     "rot": 0
+    },
+    {
+     "t": 0.98,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.063,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.147,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.23,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.313,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.397,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.5,
+     "rot": 0,
+     "ease": "cut"
+    }
+   ]
+  },
+  {
+   "name": "lid",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "lid.svg",
+     "x": 170,
+     "y": 244,
+     "s": 0.34
+    },
+    {
+     "t": 0.9,
+     "rot": 0
+    },
+    {
+     "t": 0.98,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.063,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.147,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.23,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.313,
+     "rot": -5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.397,
+     "rot": 5,
+     "ease": "cut"
+    },
+    {
+     "t": 1.5,
+     "rot": 0,
+     "ease": "cut"
+    },
+    {
+     "t": 1.67,
+     "y": 244
+    },
+    {
+     "t": 1.95,
+     "y": 205
+    },
+    {
+     "t": 2.4,
+     "x": 170,
+     "rot": 0
+    },
+    {
+     "t": 2.7,
+     "x": 173,
+     "rot": 6
+    },
+    {
+     "t": 3.1,
+     "x": 167,
+     "rot": -6
+    },
+    {
+     "t": 3.5,
+     "x": 173,
+     "rot": 6
+    },
+    {
+     "t": 3.8,
+     "x": 170,
+     "rot": 0
+    },
+    {
+     "t": 4.1,
+     "y": 244
+    }
+   ]
+  },
+  {
+   "name": "ground",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "ground.svg",
+     "x": 128,
+     "y": 256,
+     "s": 1
+    }
+   ]
+  }
+ ]
+}

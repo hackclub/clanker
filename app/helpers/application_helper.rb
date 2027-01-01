@@ -69,6 +69,31 @@ module ApplicationHelper
     safe_join([ channel, " on Slack (", link_to("join here", SLACK_JOIN, target: "_blank", rel: "noopener"), " first)" ])
   end
 
+  # A looping Orpheus drawing (see art/orpheus), or a still one for people who don't want things to move.
+  def orpheus_scene(name, alt:)
+    tag.picture do
+      tag.source(srcset: image_path("orpheus/#{name}-still.webp"), media: "(prefers-reduced-motion: reduce)") +
+        image_tag("orpheus/#{name}.webp", alt: alt, width: 500, height: 300, loading: "lazy")
+    end
+  end
+
+  # The face Orpheus makes on the projects page, and what they say. The most useful thing to hear comes first.
+  def orpheus_greeting(projects, guide: nil)
+    name = current_user.display_name
+    open = projects.reject { |project| project.shipped? || project.rejected_for_good? || project.too_late? }
+    if guide
+      { hackatime: [ "talk", "this part's important!" ], code: [ "rest", "go on, type something" ],
+        hours: [ "glad", "keep going, #{name}!" ], ship: [ "talk", "it's ready. ship it!" ] }.fetch(guide.current, [ "glad", "hi, #{name}!" ])
+    elsif open.any?(&:sent_back?) then [ "rest", "so close! check your note" ]
+    elsif open.any? && !current_user.hackatime_connected? then [ "talk", "psst, start here!" ]
+    elsif open.any?(&:ready?) then [ "talk", "it's ready. ship it!" ]
+    elsif open.any? then [ "glad", "keep going, #{name}!" ]
+    elsif projects.any?(&:fulfilled?) then [ "laugh", "you did it!" ]
+    elsif projects.any?(&:shipped?) then [ "laugh", "you shipped it!" ]
+    else [ "wink", "hi, #{name}!" ]
+    end
+  end
+
   # One line of the "get these ready" list, ticked off or not.
   def ready_item(done, &block)
     tag.li(class: ("done" if done)) do

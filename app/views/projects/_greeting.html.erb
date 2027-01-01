@@ -1,0 +1,9 @@
+<%# The page's title, with Orpheus peeking over whatever comes next. %>
+<% face, words = orpheus_greeting(projects, guide: local_assigns[:guide]) %>
+<div class="greet">
+  <h2><%= title %></h2>
+  <div class="peek">
+    <span><%= image_tag "orpheus/#{face}.webp", alt: "", width: 375, height: 372 %></span>
+    <p class="says"><%= words %></p>
+  </div>
+</div>

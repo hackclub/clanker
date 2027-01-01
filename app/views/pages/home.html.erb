@@ -3,7 +3,10 @@
   <%= render "nudge", nudge: @nudge %>
 <% end %>
 
-<h1>4 hours =<br>$20 of AI</h1>
+<div class="with-art hero">
+  <h1>4 hours =<br>$20 of AI</h1>
+  <%= image_tag "raccoon.webp", alt: "A happy raccoon hugging the ChatGPT logo", width: 720, height: 628, class: "art" %>
+</div>
 <p class="lead">Build <i>something you're proud of</i> for 4 hours, and Hack Club pays for a month of ChatGPT, Claude, Gemini, or Grok.</p>
 <% if Clanker.closed? %>
   <p class="flash"><b>Clanker ended on <%= Clanker::DEADLINE.strftime("%B %-d") %>.</b> See what else is on at <a href="https://hackclub.com" target="_blank" rel="noopener">hackclub.com</a>.</p>
@@ -18,21 +21,21 @@
   <li class="dialog">
     <div class="titlebar"><span class="name">1. Build</span></div>
     <div class="body">
-      <svg viewBox="0 0 48 40" shape-rendering="crispEdges" aria-hidden="true"><path fill="#404040" d="M4 4h40v32H4z"/><path fill="#fff" d="M6 12h36v22H6z"/><path fill="#000080" d="M6 6h36v5H6z"/><path fill="#808080" d="M10 16h10v2H10zM14 20h18v2H14zM14 24h12v2H14z"/><path fill="#008080" d="M22 16h8v2h-8zM28 24h6v2h-6z"/><path fill="#000" d="M10 28h2v4h-2z"/></svg>
+      <%= orpheus_scene "build", alt: "Orpheus the dinosaur typing on a laptop, then having an idea" %>
       <p>Spend 4 hours making something you want to exist, like a game, a website or a bot.</p>
     </div>
   </li>
   <li class="dialog">
     <div class="titlebar"><span class="name">2. Ship</span></div>
     <div class="body">
-      <svg viewBox="0 0 48 40" shape-rendering="crispEdges" aria-hidden="true"><path fill="#404040" d="M16 4h16v2h4v4h4v20h-4v4h-4v2H16v-2h-4v-4H8V10h4V6h4z"/><path fill="#4080ff" d="M16 6h16v4h4v4h2v12h-2v4h-4v4H16v-4h-4v-4h-2V14h2v-4h4z"/><path fill="#00a000" d="M16 8h8v4h-4v4h-6v-4h2zM26 14h8v6h-2v6h-4v-4h-2zM14 22h6v4h2v6h-4v-4h-4z"/></svg>
+      <%= orpheus_scene "ship", alt: "Orpheus watching a little rocket take off" %>
       <p>Put it online so anyone can try it.</p>
     </div>
   </li>
   <li class="dialog">
     <div class="titlebar"><span class="name">3. Get your AI</span></div>
     <div class="body">
-      <svg viewBox="0 0 48 40" shape-rendering="crispEdges" aria-hidden="true"><path fill="#404040" d="M6 14h36v8H6zM8 22h32v14H8z"/><path fill="#ffd000" d="M8 16h32v4H8zM10 22h28v12H10z"/><path fill="#c00000" d="M21 14h6v22h-6zM14 6h8v2h2v2h2V8h2V6h8v6h-2v2H16v-2h-2z"/><path fill="#fff" d="M17 8h4v2h-4zM29 8h4v2h-4z"/></svg>
+      <%= orpheus_scene "gift", alt: "Orpheus opening a present with an AI sparkle inside" %>
       <p>We take a look, then pay for a month of the plan you chose.</p>
     </div>
   </li>
@@ -42,8 +45,16 @@
 <p>Yup. We're <a href="https://hackclub.com" target="_blank" rel="noopener">Hack Club</a>, a nonprofit that's been running programs like this for years. Past ones: <a href="https://hackclub.com/arcade/" target="_blank" rel="noopener">Arcade</a>, <a href="https://highseas.hackclub.com/" target="_blank" rel="noopener">High Seas</a>, <a href="https://summer.hackclub.com/" target="_blank" rel="noopener">Summer of Making</a>, <a href="https://flavortown.hackclub.com/" target="_blank" rel="noopener">Flavortown</a> and <a href="https://stardance.hackclub.com/" target="_blank" rel="noopener">Stardance</a>. Teens build projects, we send out real prizes.</p>
 <% if @signups %><p><b><%= number_with_delimiter @signups %> people</b> have signed up<% if @ships %> and <b><%= @ships %> projects</b> have shipped<% end %> so far.</p><% end %>
 
-<h2 id="plans">Pick your plan</h2>
-<p>A $20 plan costs 4 hours. Want a bigger plan? Work longer: every $5 costs 1 hour.</p>
+<div id="plans" class="perch">
+  <div>
+    <h2>Pick your plan</h2>
+    <p>A $20 plan costs 4 hours. Want a bigger plan? Work longer: every $5 costs 1 hour.</p>
+  </div>
+  <div class="sitter">
+    <span class="says" aria-hidden="true">mine.</span>
+    <%= image_tag "dino.webp", alt: "A smug dinosaur holding the Gemini star", width: 717, height: 720, class: "art", loading: "lazy" %>
+  </div>
+</div>
 <div class="tablewrap">
   <table>
     <tr><th>Plan</th><th>Price per month</th><th>You work</th></tr>
@@ -56,14 +67,19 @@
   </table>
 </div>
 
-<h2 id="rules">Rules</h2>
-<ul>
-  <li>You're 13 to 18.</li>
-  <li>It's a personal project, not schoolwork or paid work.</li>
-  <li>It's open source.</li>
-  <li>It works, and there's a link where people can try it.</li>
-  <li>AI is fine, but AI coding time counts for a third.</li>
-</ul>
+<div class="with-art">
+  <div>
+    <h2 id="rules">Rules</h2>
+    <ul class="paws">
+      <li>You're 13 to 18.</li>
+      <li>It's a personal project, not schoolwork or paid work.</li>
+      <li>It's open source.</li>
+      <li>It works, and there's a link where people can try it.</li>
+      <li>AI is fine, but AI coding time counts for a third.</li>
+    </ul>
+  </div>
+  <%= image_tag "responsibly.webp", alt: "Use AI responsibly!", width: 712, height: 720, class: "art tilted", loading: "lazy" %>
+</div>
 <details class="help">
   <summary>See the full rules</summary>
   <ul>

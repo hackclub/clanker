@@ -1,0 +1,47 @@
+{
+ "fps": 1,
+ "size": 500,
+ "end": 5,
+ "background": "#ffffff",
+ "frame": [
+  0,
+  8,
+  250,
+  248
+ ],
+ "haze": false,
+ "objects": [],
+ "actors": [
+  {
+   "name": "Orpheus",
+   "role": "orpheus",
+   "colour": null,
+   "decor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "plain_glad.svg",
+     "x": 128,
+     "y": 256,
+     "s": 1
+    },
+    {
+     "t": 1,
+     "pose": "plain_laugh.svg"
+    },
+    {
+     "t": 2,
+     "pose": "plain_rest.svg"
+    },
+    {
+     "t": 3,
+     "pose": "plain_talk.svg"
+    },
+    {
+     "t": 4,
+     "pose": "plain_wink.svg"
+    }
+   ]
+  }
+ ]
+}

@@ -45,7 +45,7 @@
     <div class="url">http://clanker.hackclub.com<%= request.path %></div>
   </div>
 
-  <main class="page">
+  <main class="<%= class_names "page", paws: !controller_path.start_with?("admin/") %>">
     <% if notice.present? %><p class="flash" role="status" data-turbo-temporary><%= notice %></p><% end %>
     <% if alert.present? %><p class="flash" role="alert" data-turbo-temporary><b>Hold on:</b> <%= alert %></p><% end %>
     <%= yield %>
