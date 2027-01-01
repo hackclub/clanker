@@ -228,6 +228,17 @@ class ProjectsTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/projects"
   end
 
+  test "Orpheus says what matters most right now" do
+    says = ->(words) { get "/projects"; assert_response :success; assert_select ".peek .says", words; assert_select ".peek img[alt='']", 1 }
+    says.("hi, Maker!")
+    project = @maker.projects.create!(name: "Robot", plan: "claude_pro")
+    says.("this part's important!")
+    project.update!(shipped_at: Time.current)
+    says.("you shipped it!")
+    @maker.projects.create!(name: "Synth", plan: "claude_pro")
+    says.("psst, start here!")
+  end
+
   private
 
   def png(size = 8)

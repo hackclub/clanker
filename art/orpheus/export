@@ -1,0 +1,27 @@
+#!/bin/sh
+# Renders the Studio projects here into app/assets/images/orpheus. See README.md.
+set -e
+cd "$(dirname "$0")"
+STUDIO="${ORPHEUS_STUDIO:-$HOME/sideprojects/tinker-first-session/studio}"
+OUT=../../app/assets/images/orpheus
+TMP=$(mktemp -d)
+mkdir -p "$OUT"
+python3 make.py
+
+scene() { # name, second to show when things shouldn't move
+  node "$STUDIO/render.mjs" "$PWD/$1" --out "$TMP/$1" --size 500x300 --no-bg --jobs 3
+  img2webp -loop 0 -min_size -lossy -q 65 -m 4 -d 83 "$TMP/$1"/f*.png -o "$OUT/$1.webp" >/dev/null
+  cwebp -quiet -q 80 "$TMP/$1/$(printf 'f%05d' $(($2 * 12))).png" -o "$OUT/$1-still.webp"
+}
+scene build 4 & a=$!
+scene ship 1 & b=$!
+scene gift 3 & c=$!
+node "$STUDIO/render.mjs" "$PWD/peek" --out "$TMP/peek" --size 375x372 --no-bg --jobs 2
+wait $a; wait $b; wait $c
+i=0
+for drawing in peek/plain_*.svg; do
+  face=${drawing#peek/plain_}
+  cwebp -quiet -q 82 "$TMP/peek/$(printf 'f%05d' $i).png" -o "$OUT/${face%.svg}.webp"
+  i=$((i + 1))
+done
+[ -n "$KEEP" ] && mv "$TMP" "$KEEP" || rm -r "$TMP"

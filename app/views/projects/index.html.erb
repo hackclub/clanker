@@ -8,7 +8,7 @@
 <% elsif @onboarding %>
   <%= render "guide", guide: @onboarding %>
 <% else %>
-<h2 style="margin-top: 0 !important">Your projects</h2>
+<%= render "greeting", title: "Your projects", projects: @projects %>
 <% if Clanker.closed? %><p class="flash"><b>Shipping closed on <%= Clanker::DEADLINE.strftime("%B %-d") %>.</b> Projects that were already shipped still get reviewed, and if yours was sent back you can fix it and ship it again.</p><% end %>
 
 <% unless current_user.hackatime_connected? %>

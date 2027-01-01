@@ -1,0 +1,227 @@
+{
+ "fps": 12,
+ "size": 500,
+ "end": 5,
+ "background": "#ffffff",
+ "frame": [
+  28,
+  136,
+  200,
+  120
+ ],
+ "haze": false,
+ "objects": [],
+ "actors": [
+  {
+   "name": "Orpheus",
+   "role": "orpheus",
+   "colour": null,
+   "decor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "headphones_rest.svg",
+     "s": 0.48,
+     "x": 80,
+     "y": 250
+    },
+    {
+     "t": 0.167,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 0.334,
+     "y": 252,
+     "ease": "cut"
+    },
+    {
+     "t": 0.5,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 0.667,
+     "y": 252,
+     "ease": "cut"
+    },
+    {
+     "t": 0.83,
+     "pose": "headphones_tongue.svg"
+    },
+    {
+     "t": 1.0,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 1.167,
+     "y": 252,
+     "ease": "cut"
+    },
+    {
+     "t": 1.333,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 1.5,
+     "pose": "headphones_gasp.svg",
+     "y": 244,
+     "ease": "cut"
+    },
+    {
+     "t": 1.7,
+     "y": 250
+    },
+    {
+     "t": 2.33,
+     "pose": "headphones_glad.svg"
+    },
+    {
+     "t": 2.67,
+     "pose": "headphones_tongue.svg"
+    },
+    {
+     "t": 2.83,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 2.997,
+     "y": 252,
+     "ease": "cut"
+    },
+    {
+     "t": 3.163,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 3.33,
+     "y": 252,
+     "ease": "cut"
+    },
+    {
+     "t": 3.497,
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 3.67,
+     "pose": "headphones_laugh.svg",
+     "y": 250,
+     "ease": "cut"
+    },
+    {
+     "t": 3.9,
+     "jump": 6
+    },
+    {
+     "t": 4.15,
+     "jump": 6
+    },
+    {
+     "t": 4.67,
+     "pose": "headphones_rest.svg"
+    }
+   ]
+  },
+  {
+   "name": "laptop",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "laptop.svg",
+     "x": 166,
+     "y": 252,
+     "s": 0.34
+    }
+   ]
+  },
+  {
+   "name": "ground",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "ground.svg",
+     "x": 128,
+     "y": 256,
+     "s": 1
+    }
+   ]
+  },
+  {
+   "name": "idea",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "bulb.svg",
+     "x": 141,
+     "y": 192,
+     "s": 0,
+     "hide": true
+    },
+    {
+     "t": 1.5,
+     "hide": false
+    },
+    {
+     "t": 1.7,
+     "s": 0.25
+    },
+    {
+     "t": 1.8,
+     "s": 0.23
+    },
+    {
+     "t": 2.67,
+     "hide": true
+    }
+   ]
+  },
+  {
+   "name": "sparkles",
+   "role": "prop",
+   "colour": null,
+   "decor": true,
+   "keys": [
+    {
+     "t": 0,
+     "pose": "sparkles.svg",
+     "x": 184,
+     "y": 190,
+     "s": 0.26,
+     "hide": true
+    },
+    {
+     "t": 3.67,
+     "hide": false
+    },
+    {
+     "t": 4,
+     "rot": 12,
+     "ease": "cut"
+    },
+    {
+     "t": 4.33,
+     "rot": 0,
+     "ease": "cut"
+    },
+    {
+     "t": 4.67,
+     "hide": true
+    }
+   ]
+  }
+ ]
+}

@@ -12,6 +12,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", /4 hours/
     assert_includes response.body, "Ends January 15"
+    assert_select ".cards picture source[media='(prefers-reduced-motion: reduce)'][srcset*='-still']", 3
     assert_no_match(/\b(3|three) hours/i, response.body)
   end
 

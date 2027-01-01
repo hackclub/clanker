@@ -1,10 +1,16 @@
-/* Layout: a 1996 browser window fills the viewport; the "web page" scrolls inside it. */
+/* Layout: a 1996 browser window fills the viewport; the "web page" scrolls inside it.
+   The colors come from haunted's drawings: the dino's plum, the sign's cream and biscuit. */
 :root {
-  --chrome: #c0c0c0;
+  --chrome: #d6cec6;
   --hi: #ffffff;
-  --lo: #404040;
-  --mid: #808080;
-  --title: #000080;
+  --lo: #43363d;
+  --mid: #857a7c;
+  --title: #513070;
+  --title-hi: #b59bcc;
+  --title-hover: #6a468c;
+  --paper: #fffaf0;
+  --note: #f9e6c4;
+  --ink: #3a2148;
   --link: #0000ee;
   --visited: #551a8b;
   --ui: Arial, Helvetica, sans-serif;
@@ -78,7 +84,7 @@ body { background: var(--chrome); color: #000; font-family: var(--ui); color-sch
   min-height: 0;
   overflow-y: auto;
   margin: 0 6px;
-  background: #fff;
+  background: var(--paper);
   border: 2px solid;
   border-color: var(--lo) var(--hi) var(--hi) var(--lo);
   padding: 28px clamp(16px, 4vw, 40px) 40px;
@@ -112,7 +118,7 @@ table {
   font-size: 20px;
 }
 th, td { border: 1px solid var(--mid); padding: 6px 16px; text-align: left; vertical-align: top; }
-th { background: #ffffcc; }
+th { background: var(--note); }
 td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Sign-up page */
@@ -159,7 +165,7 @@ textarea { min-height: 90px; }
 form.button_to { display: inline-flex; max-width: none; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; color: #000; }
 a.btn:visited { color: #000; }
-.flash { border: 2px solid #000; background: #ffffcc; padding: 8px 12px; max-width: 780px; }
+.flash { border: 2px solid #000; background: var(--note); padding: 8px 12px; max-width: 780px; }
 .errors { color: #a00000; }
 .errors:empty { display: none; }
 .project { border: 2px solid; border-color: var(--chrome) var(--lo) var(--lo) var(--chrome); padding: 14px 18px; max-width: 780px; }
@@ -194,7 +200,7 @@ input[type="date"], input[type="file"] {
 .faq dt { font-weight: bold; margin-top: 0.8em; }
 .faq dd { margin: 0.2em 0 0; }
 
-.checks { border: 2px solid; border-color: #404040 #ffffff #ffffff #404040; padding: 8px 12px; margin: 0.4em 0; }
+.checks { border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); padding: 8px 12px; margin: 0.4em 0; }
 .checks legend { padding: 0 6px; }
 label.check { display: block; font-weight: normal; margin: 4px 0; }
 label.check input { width: auto; display: inline; margin-right: 6px; }
@@ -235,9 +241,9 @@ label.check input { width: auto; display: inline; margin-right: 6px; }
 .ready li { display: flex; align-items: flex-start; gap: 10px; }
 .ready .mark { width: 24px; height: 24px; margin-top: 3px; }
 .btn.main { font-weight: bold; }
-.btn.big, a.btn.big:visited { font-size: 22px; min-height: 56px; padding: 0 24px; justify-content: center; background: var(--title); color: #fff; border-color: #8080ff #000 #000 #8080ff; }
+.btn.big, a.btn.big:visited { font-size: 22px; min-height: 56px; padding: 0 24px; justify-content: center; background: var(--title); color: #fff; border-color: var(--title-hi) #000 #000 var(--title-hi); }
 a.btn.big { color: #fff; }
-.btn.big:hover { background: #0000b0; }
+.btn.big:hover { background: var(--title-hover); }
 .btn.big:focus-visible { outline-color: #fff; }
 .btn:disabled { color: #808080; text-shadow: 1px 1px #fff; cursor: not-allowed; }
 .video { display: block; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; background: #000; border: 2px solid; border-color: var(--lo) var(--chrome) var(--chrome) var(--lo); }
@@ -266,19 +272,77 @@ a.btn.big { color: #fff; }
 .home > * { margin: 0 0 16px; }
 .home h2 { margin-top: 36px !important; }
 
+h1, h2 { color: var(--ink); }
+.page.paws { background-image: url("paws.svg"); }
+.paws :is(table, .project, .streak, .steps > li) { background: var(--paper); }
+
+/* Drawings by haunted. The raccoon leads, the others stay small. */
+.with-art { display: flex; align-items: center; gap: 16px clamp(12px, 4vw, 48px); }
+.with-art > div { min-width: 0; }
+.with-art > div > * { margin: 0 0 16px; }
+.with-art h1 { margin: 0; white-space: nowrap; }
+.art { display: block; flex: none; width: clamp(130px, 17vw, 190px); height: auto; }
+.hero .art { flex: 0 1 auto; min-width: 0; width: clamp(96px, 26vw, 320px); }
+.tilted { rotate: 5deg; }
+/* The dino sits on the plans table, which is about this wide. */
+.perch { display: flex; align-items: flex-end; gap: 12px; max-width: 562px; margin-bottom: 0 !important; }
+.perch > div:first-child { flex: 1; min-width: 0; }
+.sitter { position: relative; flex: none; margin: 0 4px -7px 0; }
+.perch p { margin: 0 0 16px; }
+.perch h2 { margin-bottom: 16px; }
+.perch .art { width: clamp(112px, 17vw, 164px); }
+.says { position: absolute; right: calc(100% - 10px); top: 12%; background: #fff; border: 2px solid var(--ink); padding: 1px 10px 3px; font-size: 20px; line-height: 1.2; }
+.says::after { content: ""; position: absolute; right: -6px; top: 9px; width: 8px; height: 8px; background: #fff; border: 2px solid var(--ink); border-width: 2px 2px 0 0; rotate: 45deg; }
+ul.paws { list-style: none; padding: 0; }
+ul.paws li { padding-left: 32px; background: url("paw.svg") no-repeat 0 0.25em / 22px auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero .art { animation: wiggle 0.5s steps(1) 4; }
+  .art:hover { animation: wiggle-again 0.5s steps(1) infinite; }
+  .peek img { animation: peek 0.5s steps(6) 0.3s backwards; }
+  .peek .says { animation: appear 0.9s steps(1); }
+}
+@keyframes wiggle { 0%, 100% { transform: none; } 50% { transform: rotate(-3deg); } }
+@keyframes wiggle-again { 0%, 100% { transform: none; } 50% { transform: rotate(-3deg); } }
+@keyframes peek { from { transform: translateY(100%); } }
+@keyframes appear { from { visibility: hidden; } }
+@media (max-width: 700px) {
+  .with-art:not(.hero) { flex-direction: column; align-items: flex-start; }
+  .with-art:not(.hero) .art { align-self: center; }
+}
+@media (max-width: 960px) { .perch .says { display: none; } }
+
+/* Orpheus peeks over the first box on the projects page */
+.greet { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 24px; max-width: 780px; border-bottom: 2px solid var(--lo); }
+.greet:has(+ :is(.project, .streak, .flash)) { margin-bottom: 0; border: 0; }
+.greet h2 { flex: 1 1 240px; margin: 0 0 14px !important; }
+.peek { display: flex; align-items: flex-end; margin-right: 12px; }
+.peek span { overflow: hidden; }
+.peek img { display: block; width: 104px; height: auto; }
+.peek .says { position: relative; right: auto; top: auto; margin: 0 0 42px 10px; }
+.peek .says::after { right: auto; left: -6px; border-width: 0 0 2px 2px; }
+
 /* Signing up */
 form.email { max-width: 640px; gap: 6px; }
 .email label { font-weight: bold; }
 .email .check { flex: 1 0 100%; order: 1; margin: 0; padding: 6px 0; font-weight: normal; }
-.email .check input { width: 22px; height: 22px; vertical-align: -4px; }
+.email .check input { width: 22px; height: 22px; margin-left: 0; vertical-align: -4px; }
+.email p { margin: 0; }
+.home > .start-here, .page > form.email { margin-bottom: 6px; } /* the small line after it belongs with the form */
 @media (max-width: 640px) { .email .check { order: 0; } } /* above the button when they stack */
 .email input[type="email"] { flex: 1 1 260px; width: auto; min-width: 0; min-height: 56px; font-size: 22px; }
 .lead { font-size: 26px; }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
 .cards li { margin: 0; }
-.cards .body > svg { display: block; height: 64px; margin: 0 auto 10px; }
+.cards .body { padding-top: 0; }
+.cards picture { display: block; margin: 0 -14px 12px !important; }
+.cards img { display: block; width: 100%; height: auto; border-bottom: 2px solid var(--ink); }
+.cards li:nth-child(1) { background: #ebe1f6; }
+.cards li:nth-child(2) { background: #d9efe7; }
+.cards li:nth-child(2) .titlebar { background: #3c6b5c; }
+.cards li:nth-child(3) { background: #f9dcdc; }
+.cards li:nth-child(3) .titlebar { background: #8f3f3f; }
 .leaving { position: fixed; inset: 0; margin: auto; width: calc(100% - 28px); max-width: 460px; height: fit-content; max-height: calc(100% - 28px); overflow: auto; z-index: 2; color: inherit; font-size: 20px; }
-.leaving::backdrop { background: rgb(0 128 128 / 75%); }
+.leaving::backdrop { background: rgb(81 48 112 / 75%); }
 .leaving .body, .leaving ol { text-align: left; }
 .leaving ol { padding-left: 1.4em; }
 .leaving .winbtns button { font: inherit; color: #000; padding: 0; width: 28px; height: 24px; background: var(--chrome); border: 2px solid; border-color: var(--hi) #000 #000 var(--hi); cursor: pointer; }
@@ -291,7 +355,7 @@ form.email { max-width: 640px; gap: 6px; }
 .nudge { margin-bottom: 28px !important; }
 .nudge h2 { margin-top: 0 !important; }
 .nudge .meter { max-width: 420px; margin-left: auto; margin-right: auto; }
-.signup-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 780px; background: #ffffcc; border: 2px solid #000; padding: 10px 14px; line-height: 1.2; }
+.signup-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 780px; background: var(--note); border: 2px solid #000; padding: 10px 14px; line-height: 1.2; }
 .signup-bar .btn { flex: none; }
 
 .on-phone { display: none; }
